@@ -83,6 +83,9 @@ def build_openai_chat_model(config, *, temperature: float):
     kwargs["stream_usage"] = True
     kwargs["stream_chunk_timeout"] = STREAM_CHUNK_TIMEOUT_S
     kwargs["max_retries"] = 5
+    from agent.client_identity import sandwalk_http_headers
+
+    kwargs["default_headers"] = sandwalk_http_headers()
     if (
         is_openai_cloud
         and not heal["omit_reasoning"]

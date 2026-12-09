@@ -118,6 +118,7 @@ struct ServeRuntime {
     func makeEnvironment(config: AppConfig) -> [String: String] {
         var env = PathSupport.processEnvironment(merging: [
             "SANDWALK_SUPERVISED": "menubar",
+            "SANDWALK_CLIENT": "mac",
             "SANDWALK_SETTINGS_PATH": AuthSettingsStore.settingsFileURL().path,
             "SANDWALK_DB_AUTO_HEAL": config.dbAutoHeal ? "1" : "0",
             // Where the dashboard actually lives — bundled on the API port in

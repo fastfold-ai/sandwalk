@@ -92,9 +92,9 @@ def _connection_for_server(server: dict[str, Any]) -> tuple[str, dict[str, Any]]
         merged = {str(key): str(value) for key, value in headers.items()}
     # Cloudflare blocks Python default UAs (e.g. Better Stack Error 1010).
     if not any(k.lower() == "user-agent" for k in merged):
-        merged["User-Agent"] = (
-            "Sandwalk/0.1 (MCP; +https://github.com/fastfold-ai/sandwalk)"
-        )
+        from agent.client_identity import sandwalk_user_agent
+
+        merged["User-Agent"] = sandwalk_user_agent()
     connection["headers"] = merged
     return name, connection
 

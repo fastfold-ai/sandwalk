@@ -4,19 +4,18 @@ from __future__ import annotations
 
 import json
 
+from agent.client_identity import sandwalk_user_agent
 from agent.config import Config
 
 # Cloudflare (Better Stack and others) ban Python-urllib's default UA (Error 1010).
-MCP_HTTP_USER_AGENT = (
-    "Sandwalk/0.1 (MCP; +https://github.com/fastfold-ai/sandwalk)"
-)
+MCP_HTTP_USER_AGENT = sandwalk_user_agent()
 
 
 def ensure_mcp_http_headers(headers: dict[str, str] | None = None) -> dict[str, str]:
     """Merge caller headers with defaults Cloudflare-friendly MCP clients need."""
     out = {str(k): str(v) for k, v in (headers or {}).items() if str(k).strip()}
     if not any(k.lower() == "user-agent" for k in out):
-        out["User-Agent"] = MCP_HTTP_USER_AGENT
+        out["User-Agent"] = sandwalk_user_agent()
     return out
 
 

@@ -46,6 +46,9 @@ def build_compatible_chat_model(config, provider: str, *, temperature: float):
             kwargs["temperature"] = temperature
         if api_key:
             kwargs["api_key"] = api_key
+        from agent.client_identity import sandwalk_http_headers
+
+        kwargs["default_headers"] = sandwalk_http_headers()
         kwargs["base_url"] = opencode_anthropic_base_url(base_url)
         if model_supports_reasoning_effort("opencode", model):
             effort, fast = get_model_reasoning(
@@ -73,6 +76,9 @@ def build_compatible_chat_model(config, provider: str, *, temperature: float):
     kwargs["use_responses_api"] = bool(
         provider == "opencode" and opencode_model_uses_responses_api(model)
     )
+    from agent.client_identity import sandwalk_http_headers
+
+    kwargs["default_headers"] = sandwalk_http_headers()
     kwargs["stream_chunk_timeout"] = STREAM_CHUNK_TIMEOUT_S
     if model_supports_reasoning_effort(provider, model):
         effort, fast = get_model_reasoning(

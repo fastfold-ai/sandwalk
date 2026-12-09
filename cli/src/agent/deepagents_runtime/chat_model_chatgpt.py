@@ -69,6 +69,7 @@ def build_chatgpt_chat_model(config: Any, *, temperature: float) -> Any:
     """
     from langchain_openai import ChatOpenAI
 
+    from agent.client_identity import sandwalk_http_headers
     from agent.deepagents_runtime.chat_model_openai import STREAM_CHUNK_TIMEOUT_S
     from agent.model_catalog import (
         effective_reasoning_effort,
@@ -95,6 +96,7 @@ def build_chatgpt_chat_model(config: Any, *, temperature: float) -> Any:
         "stream_usage": True,
         "stream_chunk_timeout": STREAM_CHUNK_TIMEOUT_S,
         "max_retries": 5,
+        "default_headers": sandwalk_http_headers(),
     }
     model_l = model.lower()
     if not (heal["omit_temperature"] or model_l.startswith(("gpt-5", "gpt-6"))):

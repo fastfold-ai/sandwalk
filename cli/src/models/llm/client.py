@@ -76,17 +76,26 @@ class LLMClient:
 
         if self.provider == "anthropic":
             import anthropic
+
+            from agent.client_identity import sandwalk_http_headers
+
+            headers = sandwalk_http_headers()
             if os.environ.get("ANTHROPIC_FOUNDRY_API_KEY") or os.environ.get("ANTHROPIC_FOUNDRY_RESOURCE"):
-                self._client = anthropic.AnthropicFoundry()
+                self._client = anthropic.AnthropicFoundry(default_headers=headers)
             else:
                 self._client = anthropic.Anthropic(
-                    api_key=self.api_key or os.environ.get("ANTHROPIC_API_KEY")
+                    api_key=self.api_key or os.environ.get("ANTHROPIC_API_KEY"),
+                    default_headers=headers,
                 )
 
         elif self.provider == "openai":
             import openai
+
+            from agent.client_identity import sandwalk_http_headers
+
             client_kwargs = {
-                "api_key": self.api_key or os.environ.get("OPENAI_API_KEY")
+                "api_key": self.api_key or os.environ.get("OPENAI_API_KEY"),
+                "default_headers": sandwalk_http_headers(),
             }
             if self.base_url:
                 client_kwargs["base_url"] = self.base_url
@@ -102,16 +111,21 @@ class LLMClient:
                 from agent.config import resolve_qwen_base_url
 
                 default_base_url = resolve_qwen_base_url(api_key)  # first candidate
+            from agent.client_identity import sandwalk_http_headers
+
             client_kwargs = {
                 "api_key": api_key,
                 "base_url": self.base_url or default_base_url,
+                "default_headers": sandwalk_http_headers(),
             }
             if self.provider == "openrouter":
                 from agent.deepagents_runtime.openrouter_attribution import (
                     openrouter_attribution_headers,
                 )
 
-                client_kwargs["default_headers"] = openrouter_attribution_headers()
+                client_kwargs["default_headers"] = sandwalk_http_headers(
+                    openrouter_attribution_headers()
+                )
             self._client = openai.OpenAI(**client_kwargs)
 
         else:

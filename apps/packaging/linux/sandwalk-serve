@@ -4,6 +4,9 @@
 # or checkout venv is only a fallback.
 set -eu
 
+# Marks this process as the Ubuntu app, not a terminal `sandwalk` CLI.
+export SANDWALK_CLIENT=ubuntu
+
 if [ -n "${SANDWALK_BIN:-}" ] && [ -x "${SANDWALK_BIN}" ]; then
   exec "${SANDWALK_BIN}" serve --host 127.0.0.1 --port 8787
 fi
