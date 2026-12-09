@@ -115,6 +115,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local/OpenAI-compatible token usage extraction for Usage UI (stream usage +
   metadata fallbacks).
 
+## [0.1.18] - 2026-12-09
+
+### Changed
+
+- Outbound requests now say which Sandwalk is running: `Sandwalk/0.1.18 (CLI)`, `(Mac)`, or `(Ubuntu)`. FastFold can record those as separate clients.
+- Links from the desktop app to cloud.fastfold.ai include `utm_source=sandwalk`.
+
 ## [0.0.1] - 2026-07-12
 
 - Rename package and CLI entrypoint to `sandwalk` (monorepo).
