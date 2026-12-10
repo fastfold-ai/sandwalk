@@ -258,6 +258,8 @@ export type SidebarSessionListProps = {
    */
   setTabGroupActiveChat?: (groupId: string, chatId: string) => void
   unreadOnly?: boolean
+  /** Clears every sidebar unread dot. Shown while the unread filter is on. */
+  onMarkAllRead?: () => void
   /** @deprecated FAS-107 pre-mix: terminals now interleave into the
    * regular date buckets (Today / Yesterday / …) via `groupTabItems`. */
   extraTopSection?: React.ReactNode
@@ -309,6 +311,7 @@ function SidebarSessionListInner({
   openGroupId = null,
   setTabGroupActiveChat,
   unreadOnly = false,
+  onMarkAllRead,
   extraTopSection,
   activeTerminalId,
   onCloseTerminal,
@@ -398,6 +401,15 @@ function SidebarSessionListInner({
         className="space-y-2.5 p-2.5 transition-opacity duration-150 ease-out"
         style={{ opacity: listOpacity }}
       >
+        {unreadOnly && attentionIds.size > 0 && onMarkAllRead ? (
+          <button
+            type="button"
+            className="text-foreground/80 hover:bg-sidebar-accent/50 hover:text-foreground w-full rounded-md px-2 py-1 text-left text-[12px]"
+            onClick={onMarkAllRead}
+          >
+            Mark all as read
+          </button>
+        ) : null}
         {extraTopSection}
         {listSections.length === 0 ? (
           <p className="text-muted-foreground px-1.5 py-2 text-[13px]">

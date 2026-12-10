@@ -1,3 +1,6 @@
+import { useEffect, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+
 import { copyText } from '@/lib/clipboard'
 import {
   catalogSkillInstallCommand,
@@ -39,6 +42,26 @@ export function SkillsViewCatalogMode({
     catalogSource && catalogSlug
       ? catalogSkillInstallCommand(catalogSource, catalogSlug, catalogFiles)
       : ''
+  const [searchParams] = useSearchParams()
+  const deepLinkInstall = useRef(false)
+
+  useEffect(() => {
+    if (searchParams.get('install') !== '1') return
+    if (deepLinkInstall.current || state.catalogDetailLoading || !catalogInstallTarget) return
+    deepLinkInstall.current = true
+    void state.submitCatalogInstallSource(
+      catalogInstallTarget,
+      String(state.catalogDetail?.id || catalogSkillRoute?.id || '').trim() ||
+        'catalog-detail',
+      catalogSlug
+    )
+  }, [
+    catalogInstallTarget,
+    catalogSkillRoute?.id,
+    catalogSlug,
+    searchParams,
+    state
+  ])
 
   return (
     <SkillsCatalogDetailView

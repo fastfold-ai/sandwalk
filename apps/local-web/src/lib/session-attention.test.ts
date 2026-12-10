@@ -5,6 +5,7 @@ import {
   clearSessionAttention,
   getAttentionSessionIds,
   hasSessionAttention,
+  markAllSessionsRead,
   markSessionAttention,
   pruneSessionAttention,
   recoverUnreadFromSessions,
@@ -175,6 +176,56 @@ describe('clearAllSessionAttention', () => {
   it('is a no-op when already empty', () => {
     clearAllSessionAttention()
     expect(getAttentionSessionIds().size).toBe(0)
+  })
+})
+
+describe('markAllSessionsRead', () => {
+  it('clears every dot and keeps them cleared after recover', () => {
+    recoverUnreadFromSessions(
+      [{ id: 's1', lastMessageAt: '2026-01-01T00:00:00.000Z' }],
+      null
+    )
+    recoverUnreadFromSessions(
+      [
+        { id: 's1', lastMessageAt: '2026-08-19T12:00:00.000Z' },
+        { id: 's2', lastMessageAt: '2026-08-19T12:00:00.000Z' }
+      ],
+      null
+    )
+    markSessionAttention('term_a')
+    markAllSessionsRead('2026-08-19T12:00:00.000Z')
+    expect(getAttentionSessionIds().size).toBe(0)
+    const missed = recoverUnreadFromSessions(
+      [
+        { id: 's1', lastMessageAt: '2026-08-19T12:00:00.000Z' },
+        { id: 's2', lastMessageAt: '2026-08-19T12:00:00.000Z' }
+      ],
+      null
+    )
+    expect(missed).toEqual([])
+    expect(hasSessionAttention('term_a')).toBe(false)
+  })
+
+  it('marks a message that arrives after mark-all as unread', () => {
+    recoverUnreadFromSessions(
+      [{ id: 's1', lastMessageAt: '2026-01-01T00:00:00.000Z' }],
+      null
+    )
+    recoverUnreadFromSessions(
+      [{ id: 's1', lastMessageAt: '2026-08-19T12:00:00.000Z' }],
+      null
+    )
+    markAllSessionsRead('2026-08-19T12:00:00.000Z')
+    const missed = recoverUnreadFromSessions(
+      [{ id: 's1', lastMessageAt: '2026-08-20T00:00:00.000Z' }],
+      null
+    )
+    expect(missed).toEqual(['s1'])
+  })
+
+  it('is a no-op when nothing is unread', () => {
+    markAllSessionsRead('2026-08-19T12:00:00.000Z')
+    expect(localStorage.getItem(SESSION_LAST_READ_STORAGE_KEY)).toBeNull()
   })
 })
 

@@ -158,8 +158,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         guard url.scheme?.lowercased() == "sandwalk" else { return }
         let host = (url.host ?? "").lowercased()
         if host == "open" {
-            let path = url.path.isEmpty ? "/" : url.path
-            _ = TauriDesktopLauncher.open(path: path)
+            _ = TauriDesktopLauncher.open(path: TauriDesktopLauncher.route(fromOpenURL: url))
             return
         }
         // Only open Settings when the URL actually names a settings section —

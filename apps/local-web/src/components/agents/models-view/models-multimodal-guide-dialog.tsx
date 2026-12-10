@@ -1,4 +1,4 @@
-import type { AgentModel } from '@sandwalk/agent-ui-core'
+image.pngimport type { AgentModel } from '@sandwalk/agent-ui-core'
 import { Check, Search } from 'lucide-react'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 

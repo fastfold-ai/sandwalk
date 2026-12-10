@@ -24,6 +24,12 @@ import { DesktopDragRegion } from '@/components/DesktopDragRegion'
 import { SandwalkMark } from '@/components/SandwalkMark'
 import { Button } from '@/components/ui/button'
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -32,6 +38,7 @@ import {
 import { useSessionAttentionIds } from '@/hooks/useSessionAttention'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type { SessionActivityMap } from '@/lib/session-activity'
+import { markAllSessionsRead } from '@/lib/session-attention'
 import type { TabItemSection } from '@/lib/sessions'
 import {
   readSidebarUnreadFilter,
@@ -205,7 +212,12 @@ export function AgentSessionSidebar({
   const stableSetTabGroupActiveChat = useStableCallback(setTabGroupActiveChat)
   const stableOnClearSessionSelection = useStableCallback(onClearSessionSelection)
   const [unreadOnly, setUnreadOnly] = useState(readSidebarUnreadFilter)
+  const [bellMenuOpen, setBellMenuOpen] = useState(false)
   const hasUnread = attentionIds.size > 0
+  const markAllRead = useStableCallback(() => {
+    markAllSessionsRead()
+    setBellMenuOpen(false)
+  })
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -267,43 +279,61 @@ export function AgentSessionSidebar({
               </TooltipTrigger>
               <TooltipContent side="bottom">Search ⌘K</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className={cn(
-                    'relative size-6 shrink-0 rounded-full',
-                    unreadOnly
-                      ? 'bg-[#5EB3FF]/20 text-[#5EB3FF] hover:bg-[#5EB3FF]/25 hover:text-[#5EB3FF]'
-                      : 'text-muted-foreground hover:text-foreground'
-                  )}
-                  onClick={() => {
-                    setUnreadOnly(current => {
-                      const next = !current
-                      writeSidebarUnreadFilter(next)
-                      return next
-                    })
-                  }}
-                  aria-pressed={unreadOnly}
-                  aria-label={
-                    unreadOnly ? 'Show all chats' : 'Show unread chats'
-                  }
-                >
-                  <Bell className="size-3" />
-                  {hasUnread ? (
-                    <span
-                      className="absolute top-0.5 right-0.5 size-1.5 rounded-full"
-                      style={{ backgroundColor: UNREAD_DOT_COLOR }}
-                      aria-hidden
-                    />
-                  ) : null}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                {unreadOnly ? 'Show all chats' : 'Show unread'} ⌥⌘U
-              </TooltipContent>
-            </Tooltip>
+            <DropdownMenu open={bellMenuOpen} onOpenChange={setBellMenuOpen}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className={cn(
+                        'relative size-6 shrink-0 rounded-full',
+                        unreadOnly
+                          ? 'bg-[#5EB3FF]/20 text-[#5EB3FF] hover:bg-[#5EB3FF]/25 hover:text-[#5EB3FF]'
+                          : 'text-muted-foreground hover:text-foreground'
+                      )}
+                      onPointerDown={event => {
+                        // Left click toggles the unread filter. The menu
+                        // opens from a right-click only.
+                        if (event.button === 0) event.preventDefault()
+                      }}
+                      onClick={() => {
+                        setUnreadOnly(current => {
+                          const next = !current
+                          writeSidebarUnreadFilter(next)
+                          return next
+                        })
+                      }}
+                      onContextMenu={event => {
+                        event.preventDefault()
+                        setBellMenuOpen(true)
+                      }}
+                      aria-pressed={unreadOnly}
+                      aria-label={
+                        unreadOnly ? 'Show all chats' : 'Show unread chats'
+                      }
+                    >
+                      <Bell className="size-3" />
+                      {hasUnread ? (
+                        <span
+                          className="absolute top-0.5 right-0.5 size-1.5 rounded-full"
+                          style={{ backgroundColor: UNREAD_DOT_COLOR }}
+                          aria-hidden
+                        />
+                      ) : null}
+                    </Button>
+                  </DropdownMenuTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  {unreadOnly ? 'Show all chats' : 'Show unread'} ⌥⌘U
+                </TooltipContent>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="min-w-40">
+                <DropdownMenuItem disabled={!hasUnread} onSelect={markAllRead}>
+                  Mark all as read
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </TooltipProvider>
         </div>
         {activeProjectId ? (
@@ -405,6 +435,7 @@ export function AgentSessionSidebar({
         openGroupId={openGroupId}
         setTabGroupActiveChat={stableSetTabGroupActiveChat}
         unreadOnly={unreadOnly}
+        onMarkAllRead={markAllRead}
         activeTerminalId={activeTerminalId ?? null}
         onCloseTerminal={stableOnCloseTerminal}
         onRemoveTerminalFromSplit={stableOnRemoveTerminalFromSplit}

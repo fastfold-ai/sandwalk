@@ -27,6 +27,16 @@ enum TauriDesktopLauncher {
             .appendingPathComponent("pending-desktop-route")
     }
 
+    /// `sandwalk://open/dashboard/skills/catalog/org/repo/skill?install=1`
+    /// keeps the query so the app can start the install.
+    static func route(fromOpenURL url: URL) -> String {
+        var path = url.path.isEmpty ? "/" : url.path
+        if let query = url.query, !query.isEmpty {
+            path += "?\(query)"
+        }
+        return normalizedRoute(path)
+    }
+
     /// Returns true if the Tauri client was launched or activated.
     @discardableResult
     static func open(path: String? = nil) -> Bool {

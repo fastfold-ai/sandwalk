@@ -91,6 +91,10 @@ final class SettingsSectionTests: XCTestCase {
         XCTAssertNil(SettingsSection.fromDeepLink(URL(string: "sandwalk://not-a-section")!))
         // Desktop client routes must not parse as Settings sections.
         XCTAssertNil(SettingsSection.fromDeepLink(URL(string: "sandwalk://open/agents/abc")!))
+        XCTAssertEqual(
+            TauriDesktopLauncher.route(fromOpenURL: URL(string: "sandwalk://open/dashboard/skills/catalog/fastfold-ai/skills/fold?install=1")!),
+            "/dashboard/skills/catalog/fastfold-ai/skills/fold?install=1"
+        )
         XCTAssertNil(SettingsSection.fromDeepLink(URL(string: "sandwalk://open/")!))
     }
 

@@ -113,6 +113,24 @@ export function clearAllSessionAttention() {
 }
 
 /**
+ * Mark every unread chat and terminal as read.
+ * Stamps last-read in one write so the next session sync does not
+ * put the dots back, then clears the attention set (sidebar + Dock).
+ */
+export function markAllSessionsRead(at?: string | null) {
+  if (attentionIds.size === 0) return
+  const stamp = at || new Date().toISOString()
+  const map = readLastRead()
+  for (const id of attentionIds) {
+    if (!id || id.startsWith('grp_')) continue
+    map[id] = stamp
+  }
+  writeLastRead(map)
+  attentionIds.clear()
+  emit()
+}
+
+/**
  * Drop attention ids that no longer exist. The set is persisted, so a chat
  * deleted while unread (or a terminal removed from another window) otherwise
  * keeps the Bell / Dock badge lit forever. Only chat ids are pruned against
