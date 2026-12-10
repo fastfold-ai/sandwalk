@@ -36,7 +36,7 @@ def test_home_view_includes_welcome_and_empty_recent() -> None:
     assert "No Slack sessions yet" in blob
     assert "Open Sandwalk" in blob
     assert "Fastfold Integration" in blob
-    assert "cloud.fastfold.ai/integrations/sandwalk" in blob
+    assert "fastfold.ai/integrations/sandwalk" in blob
 
 
 def test_home_blocks_list_recent_sessions_as_links() -> None:

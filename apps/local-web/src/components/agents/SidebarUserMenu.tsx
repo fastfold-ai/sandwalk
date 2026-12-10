@@ -31,7 +31,7 @@ import {
 } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 
-const CLOUD_URL = 'https://cloud.fastfold.ai/?utm_source=sandwalk&utm_medium=desktop_app'
+const CLOUD_URL = 'https://fastfold.ai/?utm_source=sandwalk&utm_medium=desktop_app'
 const STATUS_URL = 'https://status.fastfold.ai'
 
 function userInitials(name: string) {

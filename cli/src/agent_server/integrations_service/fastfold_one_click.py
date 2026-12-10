@@ -128,6 +128,7 @@ def _localize_auth_url(auth_url: str) -> str:
         return auth_url
     localized = auth_url
     for host in (
+        "https://fastfold.ai",
         "https://cloud.fastfold.ai",
         "http://cloud.fastfold.ai",
         "https://www.fastfold.ai",

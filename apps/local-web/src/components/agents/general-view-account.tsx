@@ -7,7 +7,7 @@ import { SettingsBlockSkeleton } from '@/components/agents/PageSkeletons'
 import { Button } from '@/components/ui/button'
 import { openInSystemBrowser } from '@/lib/desktop'
 
-const FASTFOLD_CLOUD_URL = 'https://cloud.fastfold.ai/'
+const FASTFOLD_CLOUD_URL = 'https://fastfold.ai/'
 
 function SettingsRow({
   label,

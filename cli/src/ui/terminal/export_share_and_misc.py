@@ -36,7 +36,7 @@ class _ExportShareAndMiscMixin:
         self.console.print(f"  [yellow]{payload.get('message') or 'Failed to share report.'}[/yellow]")
         if bool(payload.get("needs_slack_setup")):
             setup = payload.get("setup_instructions") or (
-                "Configure Slack at https://cloud.fastfold.ai/integrations/slack "
+                "Configure Slack at https://fastfold.ai/integrations/slack "
                 "and set a channel for the agent_cli_report mode."
             )
             self.console.print(f"  [dim]{setup}[/dim]")

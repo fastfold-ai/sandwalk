@@ -4,7 +4,7 @@ import re
 
 from agent.config import CONFIG_DIR
 
-FASTFOLD_CLOUD_API_KEYS_URL = "https://cloud.fastfold.ai/api-keys"
+FASTFOLD_CLOUD_API_KEYS_URL = "https://fastfold.ai/api-keys"
 BOLTZ_API_KEYS_URL = "https://api.boltz.bio/console"
 BOLTZ_SKILL_SOURCE = "fastfold-ai/skills@skills/boltz"
 BOLTZ_INSTALL_SCRIPT = "set -euo pipefail; curl -fsSL https://install.boltz.bio/boltz-api/install.sh | sh"

@@ -201,7 +201,7 @@ API_KEYS_LLM = {
         "name": "Fastfold AI Cloud",
         "env_var": "FASTFOLD_API_KEY",
         "description": "Fastfold cloud skills and integrations",
-        "url": "https://cloud.fastfold.ai/api-keys",
+        "url": "https://fastfold.ai/api-keys",
         "free": False,
     },
     "api.boltz_api_key": {

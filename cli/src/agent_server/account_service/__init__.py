@@ -31,7 +31,7 @@ from agent_server.account_service.helpers import (
 from agent_server.integrations_service import IntegrationsService
 from agent_server.models import AccountAbout, AccountSummary
 
-_BILLING_URL = "https://cloud.fastfold.ai/billing"
+_BILLING_URL = "https://fastfold.ai/billing"
 
 # Re-exported for backward-compat imports (e.g. tests importing this name directly).
 _format_plan_label = format_plan_label

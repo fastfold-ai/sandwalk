@@ -11,7 +11,7 @@ import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timezone
 
-INTEGRATION_URL = "https://cloud.fastfold.ai/integrations/sandwalk"
+INTEGRATION_URL = "https://fastfold.ai/integrations/sandwalk"
 RECENT_LIMIT = 5
 
 _RELAY_LABEL = {
