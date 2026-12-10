@@ -1,7 +1,11 @@
+import { useLocation } from 'react-router-dom'
+
 import { navigateBack } from '@/lib/navigate-back'
 
 import { McpDetailView, McpView } from './dashboard-main-views-lazy'
 import type { DashboardMainViewsProps } from './dashboard-main-views-types'
+import { McpAddPage } from './mcp-view/mcp-add-page'
+import { useMcpInstallLink } from './mcp-view/use-mcp-install-link'
 
 export function DashboardMainMcpPanel({
   client,
@@ -33,6 +37,25 @@ export function DashboardMainMcpPanel({
   | 'refreshMcp'
   | 'loadIntegrations'
 >) {
+  const { pathname } = useLocation()
+  const addingMcp = pathname === '/dashboard/mcp/new'
+  useMcpInstallLink(client, !isMcpDetail && !addingMcp, async () => {
+    await loadMcpServers()
+  })
+
+  if (addingMcp) {
+    return (
+      <McpAddPage
+        onCreate={async input => {
+          await client.createMcpServer(input)
+          await loadMcpServers()
+        }}
+        onDone={name => navigate(`/dashboard/mcp?added=${encodeURIComponent(name)}`)}
+        onBack={() => navigate('/dashboard/mcp')}
+      />
+    )
+  }
+
   if (isMcpDetail) {
     return (
       <McpDetailView
@@ -181,6 +204,7 @@ export function DashboardMainMcpPanel({
       onOpenCatalog={entry =>
         navigate(`/dashboard/mcp/catalog/${encodeURIComponent(entry.id)}`)
       }
+      onAddCustom={() => navigate('/dashboard/mcp/new')}
       onOpenServer={server => {
         if (server.catalogId) {
           navigate(

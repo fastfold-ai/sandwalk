@@ -44,10 +44,10 @@ export function useMcpCustomForm(
     setMcpAdvancedOpen(false)
   }, [])
 
-  const submitCustomMcp = useCallback(async () => {
+  const submitCustomMcp = useCallback(async (): Promise<string | null> => {
     const name = mcpName.trim()
     const target = mcpTarget.trim()
-    if (!name || !target) return
+    if (!name || !target) return null
     setCreatingCustom(true)
     try {
       const isLocal = mcpMode === 'local'
@@ -70,9 +70,10 @@ export function useMcpCustomForm(
         headers
       })
       resetCustomForm()
-      toast.success(`Added ${name}`)
+      return name
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to add MCP server')
+      return null
     } finally {
       setCreatingCustom(false)
     }

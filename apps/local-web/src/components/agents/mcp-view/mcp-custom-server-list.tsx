@@ -3,7 +3,7 @@ import type {
   McpCatalogEntry,
   McpServer
 } from '@sandwalk/agent-ui-core'
-import { KeyRound, Loader, Plus, Trash2 } from 'lucide-react'
+import { KeyRound, Loader, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 
@@ -561,25 +561,6 @@ export function McpCustomServerList({
         )
       })}
 
-      {onAddNew ? (
-        <button
-          type="button"
-          onClick={onAddNew}
-          className="hover:bg-muted/40 flex w-full items-center gap-3 px-3 py-3 text-left transition-colors"
-        >
-          <span className="bg-muted text-muted-foreground grid size-6 place-items-center rounded-md border">
-            <Plus className="size-3.5" />
-          </span>
-          <span className="min-w-0">
-            <span className="text-foreground block text-sm font-semibold">
-              New MCP Server
-            </span>
-            <span className="text-muted-foreground block text-xs">
-              Add a custom MCP server
-            </span>
-          </span>
-        </button>
-      ) : null}
     </div>
   )
 }

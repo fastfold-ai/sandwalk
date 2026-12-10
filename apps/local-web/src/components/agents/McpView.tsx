@@ -4,8 +4,9 @@ import type {
   McpJsonDocument,
   McpServer
 } from '@sandwalk/agent-ui-core'
-import { Code2, RotateCcw } from 'lucide-react'
-import { useState } from 'react'
+import { Code2, Plus } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { Button } from '@/components/ui/button'
@@ -32,9 +33,8 @@ export function McpView({
   onToggleCustom,
   onOpenCatalog,
   onOpenServer,
+  onAddCustom,
   onConnectCustom,
-  onInstallCatalog,
-  onResetFeaturedDefaults,
   onLoadMcpJson,
   onSaveMcpJson,
   onRevealStoredSecret,
@@ -65,6 +65,7 @@ export function McpView({
   onToggleCustom: (id: string, enabled: boolean) => Promise<void>
   onOpenCatalog?: (entry: McpCatalogEntry) => void
   onOpenServer?: (server: McpServer) => void
+  onAddCustom?: () => void
   onConnectCustom?: (
     server: McpServer,
     input: { method: 'oauth' | 'api_key'; apiKey?: string }
@@ -86,50 +87,22 @@ export function McpView({
   embedded?: boolean
 }) {
   const [jsonOpen, setJsonOpen] = useState(false)
-  const [resettingDefaults, setResettingDefaults] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
   const canEditJson = Boolean(onLoadMcpJson && onSaveMcpJson)
+  const addedName = searchParams.get('added')
+  const announced = useRef('')
 
-  const runResetDefaults = async () => {
-    if (!onResetFeaturedDefaults || resettingDefaults) return
-    setResettingDefaults(true)
-    try {
-      const result = await onResetFeaturedDefaults()
-      const n = result.installed.length
-      if (n === 0 && result.errors.length === 0) {
-        toast.message('Featured MCPs already at defaults')
-      } else if (n > 0) {
-        toast.success(
-          n === 1
-            ? 'Restored 1 featured MCP'
-            : `Restored ${n} featured MCPs`
-        )
-      }
-      for (const item of result.errors) {
-        toast.error(`${item.id}: ${item.error}`)
-      }
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : 'Could not reset featured MCPs'
-      )
-    } finally {
-      setResettingDefaults(false)
-    }
-  }
+  useEffect(() => {
+    if (!addedName || announced.current === addedName) return
+    announced.current = addedName
+    toast.success(`Added ${addedName}`)
+    const next = new URLSearchParams(searchParams)
+    next.delete('added')
+    setSearchParams(next, { replace: true })
+  }, [addedName, searchParams, setSearchParams])
 
   const headerActions = (
     <div className="flex flex-wrap items-center gap-2">
-      {onResetFeaturedDefaults ? (
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={resettingDefaults}
-          onClick={() => void runResetDefaults()}
-        >
-          <RotateCcw className="size-3.5" />
-          Reset to defaults
-        </Button>
-      ) : null}
       {canEditJson ? (
         <Button
           type="button"
@@ -140,6 +113,12 @@ export function McpView({
         >
           <Code2 className="size-3.5" />
           Edit mcp.json
+        </Button>
+      ) : null}
+      {onAddCustom ? (
+        <Button type="button" size="sm" onClick={onAddCustom}>
+          <Plus className="size-3.5" />
+          Add
         </Button>
       ) : null}
     </div>
@@ -188,56 +167,18 @@ export function McpView({
       >
         {!embedded ? (
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h2 className="text-2xl font-semibold">MCP servers</h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Manage installed servers in{' '}
-                <span className="font-mono text-xs">~/.sandwalk/mcp.json</span>.
-                Catalog templates seed here by default; connect credentials under
-                Integrations / keys.
-              </p>
-              <p className="text-muted-foreground mt-2 text-xs">
-                Tip: keep dead remotes off, and prefer HTTP / streamable HTTP over
-                stdio when a hosted MCP URL exists — discovery stays fast when
-                some connectors are down.
-              </p>
-            </div>
+            <h2 className="text-2xl font-semibold">MCP servers</h2>
             {headerActions}
           </div>
-        ) : onResetFeaturedDefaults || canEditJson ? (
+        ) : canEditJson || onAddCustom ? (
           <div className="flex justify-end">{headerActions}</div>
         ) : null}
 
         <div className="space-y-6 pb-4">
           <McpCustomSection
             installedServers={view.installedServers}
-            suggestedCatalog={view.suggestedCatalog}
             catalogById={view.catalogById}
-            mcpMode={view.mcpMode}
-            mcpName={view.mcpName}
-            mcpTransport={view.mcpTransport}
-            mcpTarget={view.mcpTarget}
-            mcpDescription={view.mcpDescription}
-            mcpAdvancedOpen={view.mcpAdvancedOpen}
-            mcpOauthClientId={view.mcpOauthClientId}
-            mcpOauthServerUrl={view.mcpOauthServerUrl}
-            mcpOauthScopes={view.mcpOauthScopes}
-            mcpHeadersHelper={view.mcpHeadersHelper}
-            mcpHeaderRows={view.mcpHeaderRows}
-            creatingCustom={view.creatingCustom}
             focusedMcpKey={view.focusedMcpKey}
-            onMcpModeChange={view.setMcpMode}
-            onMcpNameChange={view.setMcpName}
-            onMcpTransportChange={view.setMcpTransport}
-            onMcpTargetChange={view.setMcpTarget}
-            onMcpDescriptionChange={view.setMcpDescription}
-            onMcpAdvancedOpenChange={view.setMcpAdvancedOpen}
-            onMcpOauthClientIdChange={view.setMcpOauthClientId}
-            onMcpOauthServerUrlChange={view.setMcpOauthServerUrl}
-            onMcpOauthScopesChange={view.setMcpOauthScopes}
-            onMcpHeadersHelperChange={view.setMcpHeadersHelper}
-            onMcpHeaderRowsChange={updater => view.setMcpHeaderRows(updater)}
-            onSubmitCustomMcp={() => void view.submitCustomMcp()}
             onOpenServer={onOpenServer}
             onOpenCatalog={onOpenCatalog}
             onToggleCustom={(id, enabled) => void onToggleCustom(id, enabled)}
@@ -248,13 +189,9 @@ export function McpView({
             onConnectCustom={onConnectCustom}
             onConnectCatalog={onConnectCatalog}
             onRefresh={onRefresh}
-            onInstallCatalog={onInstallCatalog}
             onRevealStoredSecret={onRevealStoredSecret}
             onDisconnectCatalog={onDisconnectCatalog}
             onValidateIntegration={onValidateIntegration}
-            onResetFeaturedDefaults={
-              onResetFeaturedDefaults ? runResetDefaults : undefined
-            }
           />
         </div>
       </div>
