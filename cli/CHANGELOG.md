@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.19] - 2026-12-10
+
 ### Changed
 
 - Hide only OpenRouter ``qwen/qwen3.7-flash`` by default (Alibaba upstream
@@ -16,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fastfold MCP sign-in no longer asks for an empty `openid` scope, and the MCP
+  page refreshes while it is open so a new server shows up without a reload.
 - MCP OAuth Connect no longer sticks on “Waiting for callback…” in the desktop
   app: system-browser auth has no ``window.opener``, so the UI now polls +
   re-listens on focus until credentials land (no manual reload).
