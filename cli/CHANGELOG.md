@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.20] - 2026-12-10
+
+### Added
+
+- A `sandwalk://` install link adds Fastfold and refreshes the MCP list when
+  browser sign-in finishes, so the public site does not need a local command.
+
 ## [0.1.19] - 2026-12-10
 
 ### Changed
