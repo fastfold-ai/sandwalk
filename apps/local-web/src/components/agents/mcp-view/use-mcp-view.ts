@@ -14,6 +14,7 @@ import {
 } from './use-mcp-custom-form'
 import {
   useMcpHashFocus,
+  useMcpLiveRefresh,
   useMcpOAuthMessage,
   useMcpStatusPatchSync
 } from './use-mcp-view-effects'
@@ -55,6 +56,7 @@ export function useMcpView({
 
   useMcpStatusPatchSync(catalog, setStatusPatch)
   useMcpOAuthMessage(onRefresh, setStatusPatch)
+  useMcpLiveRefresh(featuredOnly ? async () => undefined : onRefresh)
 
   const { connectOAuth, connectApiKey } = useMcpConnect({
     onConnectCatalog,

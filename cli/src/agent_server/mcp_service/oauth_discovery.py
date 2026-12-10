@@ -107,7 +107,9 @@ def discover_oauth_for_url(
 
     return {
         "resource": resource_meta.get("resource") or url,
-        "scopes": resource_meta.get("scopes_supported") or ["openid", "offline_access"],
+        # An empty list means the server does not use OAuth scopes. Do not invent
+        # openid: the server then rejects the client for a scope it never registered.
+        "scopes": [str(item) for item in (resource_meta.get("scopes_supported") or []) if str(item).strip()],
         "authorization_endpoint": as_meta["authorization_endpoint"],
         "token_endpoint": as_meta["token_endpoint"],
         "registration_endpoint": as_meta.get("registration_endpoint"),

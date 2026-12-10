@@ -7,6 +7,25 @@ import { toast } from 'sonner'
 import { disposeMcpOAuthWatch } from './mcp-oauth-browser'
 import { type CatalogStatusPatch } from './mcp-view-shared'
 
+/** Keep the MCP list current while this page is open. Adds from outside the app show up without a reload. */
+export function useMcpLiveRefresh(onRefresh: () => Promise<void>) {
+  useEffect(() => {
+    let stopped = false
+    const refresh = () => {
+      if (!stopped && document.visibilityState === 'visible') void onRefresh()
+    }
+    const interval = window.setInterval(refresh, 3000)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      stopped = true
+      window.clearInterval(interval)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [onRefresh])
+}
+
 export function useMcpHashFocus() {
   const location = useLocation()
   const focusedMcpKey = (() => {

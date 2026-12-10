@@ -187,6 +187,17 @@ MCP_CATALOG: list[McpCatalogEntry] = [
         featured=True,
     ),
     McpCatalogEntry(
+        id="fastfold",
+        name="Fastfold",
+        description="Structure prediction, binder design, molecular dynamics, and ADMET.",
+        url="https://mcp.fastfold.ai",
+        auth_mode="oauth",
+        preferred_auth="oauth",
+        docs_url="https://docs.fastfold.ai/agents/mcp",
+        setup_url="https://fastfold.ai/mcp",
+        featured=True,
+    ),
+    McpCatalogEntry(
         id="exa",
         name="Exa",
         description=(

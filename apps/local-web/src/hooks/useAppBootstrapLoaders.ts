@@ -93,6 +93,8 @@ export function useAppBootstrapLoaders({
   const [integrations, setIntegrations] = useState<IntegrationSummary[]>([])
   const [mcpServers, setMcpServers] = useState<McpServer[]>([])
   const [mcpCatalog, setMcpCatalog] = useState<McpCatalogEntry[]>([])
+  const mcpCatalogRef = useRef(mcpCatalog)
+  mcpCatalogRef.current = mcpCatalog
   const [mcpCatalogLoading, setMcpCatalogLoading] = useState(false)
   const [specialists, setSpecialists] = useState<Specialist[]>([])
   const [specialistsLoading, setSpecialistsLoading] = useState(false)
@@ -407,7 +409,8 @@ export function useAppBootstrapLoaders({
   }, [client])
 
   const loadMcpCatalog = useCallback(async () => {
-    setMcpCatalogLoading(true)
+    // A later refresh should not blank a list the user is already looking at.
+    if (mcpCatalogRef.current.length === 0) setMcpCatalogLoading(true)
     try {
       invalidateDedupe(`mcp-catalog:${client.baseUrl}`)
       setMcpCatalog(

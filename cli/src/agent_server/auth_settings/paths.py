@@ -22,6 +22,8 @@ AUTH_EXEMPT_PATHS = frozenset(
         # Offline status — needed by the UI banner before any auth happens.
         "/v1/system/offline-status",
         "/v1/system/offline-state",
+        # The browser returns here after MCP sign-in. It has no API key.
+        "/v1/mcp-servers/oauth/callback",
     }
 )
 

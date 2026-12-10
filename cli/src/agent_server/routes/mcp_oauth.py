@@ -59,7 +59,8 @@ def register_mcp_oauth_routes(app: FastAPI, deps: AppDeps) -> None:
         html = f"""<!doctype html><html><body style="font-family:system-ui;padding:2rem">
           <h2>{"Connected" if result.get("ok") else "Connected with errors"}</h2>
           <p>{result.get("message") or ""}</p>
-          <p>You can close this window and return to Sandwalk.</p>
+          <p>Sandwalk is opening.</p>
+          <script>setTimeout(function(){{ window.location.href = 'sandwalk://open/dashboard/mcp'; }}, 400);</script>
           <script>
           (function(){{
             var payload = {payload};

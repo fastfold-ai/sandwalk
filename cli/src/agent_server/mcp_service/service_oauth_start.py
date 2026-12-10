@@ -49,6 +49,9 @@ class OAuthStartMixin:
                 "response_types": ["code"],
                 "token_endpoint_auth_method": "none",
             }
+            requested = [str(item) for item in (meta.get("scopes") or []) if str(item).strip()]
+            if requested:
+                reg_body["scope"] = " ".join(requested[:6])
             status, data = _mcp_service._http_json(
                 str(meta["registration_endpoint"]),
                 method="POST",
@@ -68,7 +71,7 @@ class OAuthStartMixin:
                 "Use API key Connect if available."
             )
 
-        scope = " ".join(str(s) for s in (meta.get("scopes") or [])[:6])
+        scope = " ".join(str(s) for s in (meta.get("scopes") or [])[:6] if str(s).strip())
         resource = meta.get("resource") or resource_url
         params = {
             "response_type": "code",
@@ -77,9 +80,10 @@ class OAuthStartMixin:
             "state": state,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            "scope": scope,
             "resource": resource,
         }
+        if scope:
+            params["scope"] = scope
         authorize_url = (
             str(meta["authorization_endpoint"])
             + "?"
