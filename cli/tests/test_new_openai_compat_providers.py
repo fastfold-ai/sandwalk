@@ -168,7 +168,9 @@ def test_llm_client_recognizes_new_providers():
         assert client.model == default_model
         with patch("openai.OpenAI") as mock_openai:
             got = client._get_client()
-            mock_openai.assert_called_once_with(api_key="sk-test", base_url=base_url)
+            kwargs = dict(mock_openai.call_args.kwargs)
+            assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+            assert kwargs == {"api_key": "sk-test", "base_url": base_url}
             assert got is mock_openai.return_value
 
 
@@ -229,7 +231,9 @@ def test_qwen_subscription_key_prefers_token_plan_then_persisted_override():
     client = LLMClient(provider="qwen", api_key="sk-sp-sub-key")
     with patch("openai.OpenAI") as mock_openai:
         client._get_client()
-        mock_openai.assert_called_once_with(
-            api_key="sk-sp-sub-key",
-            base_url=QWEN_TOKEN_PLAN_BASE_URL,
-        )
+        kwargs = dict(mock_openai.call_args.kwargs)
+        assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+        assert kwargs == {
+            "api_key": "sk-sp-sub-key",
+            "base_url": QWEN_TOKEN_PLAN_BASE_URL,
+        }

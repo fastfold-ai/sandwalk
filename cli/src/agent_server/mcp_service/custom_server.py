@@ -127,7 +127,9 @@ def run_headers_helper_command(command: str) -> dict[str, str] | None:
     }
 
 
-def resolve_custom_server_headers(server: Any, *, config: Config | None = None) -> dict[str, str] | None:
+def resolve_custom_server_headers(
+    server: Any, *, config: Config | None = None, force_refresh: bool = False
+) -> dict[str, str] | None:
     """Resolve auth headers for a custom (non-catalog) remote MCP server.
 
     Precedence: headers helper → OAuth access token → static custom headers.
@@ -139,7 +141,7 @@ def resolve_custom_server_headers(server: Any, *, config: Config | None = None) 
         dynamic = run_headers_helper_command(str(helper).strip())
         if dynamic:
             return ensure_mcp_http_headers(dynamic)
-    access = _ensure_fresh_custom_oauth_token(server, cfg)
+    access = _ensure_fresh_custom_oauth_token(server, cfg, force=force_refresh)
     if access:
         return ensure_mcp_http_headers({"Authorization": f"Bearer {access}"})
     static = get_custom_headers(cfg, server.id)
@@ -159,7 +161,9 @@ def _custom_oauth_expired(cfg: Config, server_id: str, *, skew_seconds: int = 60
     return time.time() >= (expires_at - max(0, skew_seconds))
 
 
-def _ensure_fresh_custom_oauth_token(server: Any, cfg: Config) -> str | None:
+def _ensure_fresh_custom_oauth_token(
+    server: Any, cfg: Config, *, force: bool = False
+) -> str | None:
     """Refresh custom-server OAuth access token when expired.
 
     Offline mode: skip the refresh (return existing access token if available).
@@ -176,7 +180,7 @@ def _ensure_fresh_custom_oauth_token(server: Any, cfg: Config) -> str | None:
         return access or None
     if not access:
         return None
-    if not _custom_oauth_expired(cfg, server_id):
+    if not force and not _custom_oauth_expired(cfg, server_id):
         return access
     refresh = str(cfg.get(custom_oauth_token_key(server_id, "refresh_token")) or "").strip()
     if not refresh:

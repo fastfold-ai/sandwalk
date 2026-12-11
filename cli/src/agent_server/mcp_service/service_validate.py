@@ -35,6 +35,12 @@ def _stdio_command_on_disk(command: str | None) -> bool:
     return shutil.which(cmd) is not None
 
 
+def _oauth_rejected(message: str) -> bool:
+    """True when the MCP server refused the access token and a refresh may succeed."""
+    lowered = message.lower()
+    return "401" in lowered or "invalid_token" in lowered or "authentication required" in lowered
+
+
 def _missing_command_message(catalog_id: str, command: str | None) -> str:
     """Actionable message for an stdio command that is not on disk."""
     if catalog_id == "raymol":
@@ -214,6 +220,17 @@ class ValidateMixin:
                     "toolDetails": [],
                 }
             result = _mcp_service.probe_mcp_server(url=server.url, headers=headers)
+            # The server can reject a token before our stored expiry. Refresh once and retry.
+            if (
+                not getattr(server, "catalog_id", None)
+                and not result.get("ok")
+                and _oauth_rejected(str(result.get("message") or ""))
+            ):
+                headers = resolve_custom_server_headers(
+                    server, config=cfg, force_refresh=True
+                )
+                if headers:
+                    result = _mcp_service.probe_mcp_server(url=server.url, headers=headers)
             if not getattr(server, "catalog_id", None):
                 count_id = custom_tool_count_id(server_id)
                 if result.get("ok"):

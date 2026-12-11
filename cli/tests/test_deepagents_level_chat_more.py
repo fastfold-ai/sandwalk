@@ -263,7 +263,9 @@ def test_opencode_anthropic_effort_omits_temperature(monkeypatch):
         temperature=0.2,
     )
     assert built == {"built": "anthropic:claude-sonnet-5"}
-    assert captured["kwargs"] == {
+    kwargs = dict(captured["kwargs"])
+    assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+    assert kwargs == {
         "api_key": "zen-key",
         "base_url": "https://opencode.ai/zen",
         "effort": "high",
@@ -282,7 +284,9 @@ def test_opencode_anthropic_without_key_or_effort_keeps_temperature(monkeypatch)
         temperature=0.4,
     )
     assert captured["model"] == "anthropic:qwen3.7-plus"
-    assert captured["kwargs"] == {
+    kwargs = dict(captured["kwargs"])
+    assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+    assert kwargs == {
         "temperature": 0.4,
         "base_url": "https://opencode.ai/zen",
     }
@@ -300,7 +304,9 @@ def test_opencode_gpt_uses_responses_api_and_reasoning(monkeypatch):
         temperature=0.2,
     )
     assert captured["model"] == "openai:gpt-5.4"
-    assert captured["kwargs"] == {
+    kwargs = dict(captured["kwargs"])
+    assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+    assert kwargs == {
         "api_key": "zen-key",
         "base_url": "https://opencode.ai/zen/v1",
         "use_responses_api": True,
@@ -321,7 +327,9 @@ def test_xai_sets_reasoning_effort(monkeypatch):
         temperature=0.1,
     )
     assert captured["model"] == "openai:grok-4.5"
-    assert captured["kwargs"] == {
+    kwargs = dict(captured["kwargs"])
+    assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+    assert kwargs == {
         "temperature": 0.1,
         "api_key": "xai-key",
         "base_url": "https://api.x.ai/v1",
@@ -343,7 +351,9 @@ def test_non_reasoning_provider_uses_default_model_without_key(monkeypatch):
         temperature=0.3,
     )
     assert captured["model"] == "openai:nvidia/nemotron-3-ultra-550b-a55b"
-    assert captured["kwargs"] == {
+    kwargs = dict(captured["kwargs"])
+    assert kwargs.pop("default_headers")["User-Agent"].startswith("Sandwalk/")
+    assert kwargs == {
         "temperature": 0.3,
         "base_url": "https://integrate.api.nvidia.com/v1",
         "use_responses_api": False,
