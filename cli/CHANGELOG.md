@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.21] - 2026-12-11
+
+### Fixed
+
+- Custom MCP OAuth refreshes once when the server rejects the token, instead of
+  waiting until the stored expiry.
+
+### Changed
+
+- Outbound requests name this computer, so Fastfold can show `user@host`.
+
 ## [0.1.20] - 2026-12-10
 
 ### Added
