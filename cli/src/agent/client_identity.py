@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import getpass
 import os
+import platform
 import sys
 
 _LABELS = {
@@ -30,6 +32,18 @@ def sandwalk_client_label() -> str:
     return "CLI"
 
 
+def sandwalk_machine_label() -> str:
+    """``user@host (macOS)`` for this computer. Shown on the Fastfold MCP page."""
+    try:
+        user = getpass.getuser()
+    except Exception:  # noqa: BLE001
+        user = ""
+    host = platform.node() or "computer"
+    system = {"Darwin": "macOS"}.get(platform.system(), platform.system() or "")
+    name = f"{user}@{host}" if user else host
+    return f"{name} ({system})" if system else name
+
+
 def sandwalk_user_agent() -> str:
     """User-Agent for outbound HTTP from this process."""
     try:
@@ -37,7 +51,8 @@ def sandwalk_user_agent() -> str:
     except Exception:  # noqa: BLE001
         __version__ = "0.1"
     version = str(__version__ or "0.1").strip() or "0.1"
-    return f"Sandwalk/{version} ({sandwalk_client_label()}; +https://sandwalk.sh)"
+    machine = sandwalk_machine_label().replace(";", " ")
+    return f"Sandwalk/{version} ({sandwalk_client_label()}; {machine}; +https://sandwalk.sh)"
 
 
 def sandwalk_http_headers(existing: dict[str, str] | None = None) -> dict[str, str]:
