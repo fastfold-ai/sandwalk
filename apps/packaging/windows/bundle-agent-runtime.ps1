@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..")
+$RepoRoot = Resolve-Path (Join-Path $PSScriptRoot "..\..\..")
 if (-not $Dest) {
     $Dest = Join-Path $RepoRoot "apps\local-web\src-tauri\runtime"
 }
