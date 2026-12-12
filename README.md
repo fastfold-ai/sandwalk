@@ -202,8 +202,8 @@ Download an installer from the [latest release](https://github.com/fastfold-ai/s
 |---|---|
 | macOS (Apple Silicon, 12.0+) | [Sandwalk-macos-arm64.dmg](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk-macos-arm64.dmg) |
 | Windows (x64) | [Sandwalk-windows-x64-setup.exe](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk-windows-x64-setup.exe) |
-| Ubuntu (amd64) | [Sandwalk_0.1.22_amd64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.22_amd64.deb) |
-| Ubuntu (arm64) | [Sandwalk_0.1.22_arm64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.22_arm64.deb) |
+| Ubuntu (amd64) | [Sandwalk_0.1.23_amd64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.23_amd64.deb) |
+| Ubuntu (arm64) | [Sandwalk_0.1.23_arm64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.23_arm64.deb) |
 
 On Ubuntu 24.04 or 26.04, you can also install and update through APT:
 
