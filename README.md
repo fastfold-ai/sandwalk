@@ -201,6 +201,7 @@ Download an installer from the [latest release](https://github.com/fastfold-ai/s
 | Platform | Package |
 |---|---|
 | macOS (Apple Silicon, 12.0+) | [Sandwalk-macos-arm64.dmg](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk-macos-arm64.dmg) |
+| Windows (x64) | [Sandwalk-windows-x64-setup.exe](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk-windows-x64-setup.exe) |
 | Ubuntu (amd64) | [Sandwalk_0.1.22_amd64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.22_amd64.deb) |
 | Ubuntu (arm64) | [Sandwalk_0.1.22_arm64.deb](https://github.com/fastfold-ai/sandwalk/releases/latest/download/Sandwalk_0.1.22_arm64.deb) |
 
@@ -291,7 +292,7 @@ Sandwalk includes an evaluation runner (**Dashboard → Benchmarking** and `sand
 | `cli/` | Python agent, 190+ tools, built-in skills, Automations & SSH services, FastAPI server |
 | `apps/local-web/` | React dashboard and Tauri desktop shell |
 | `apps/sandwalk-mac/` | Swift menubar helper that supervises the local server |
-| `apps/packaging/` | Signed macOS DMG, notarization, Ubuntu `.deb` & APT scripts |
+| `apps/packaging/` | Signed macOS DMG, notarization, Windows NSIS setup, Ubuntu `.deb` & APT scripts |
 
 ```bash
 scripts/verify.sh         # typecheck, lint, build, unit tests + coverage gates (web + cli)

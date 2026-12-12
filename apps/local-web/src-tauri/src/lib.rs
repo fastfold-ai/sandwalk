@@ -827,10 +827,13 @@ fn open_external_url(url: String) -> Result<(), String> {
     }
     #[cfg(target_os = "windows")]
     {
-        Command::new("cmd")
-            .args(["/C", "start", "", trimmed])
-            .spawn()
-            .map_err(|e| e.to_string())?;
+        // `cmd /C start` without quotes splits the URL on `&`, so OpenAI
+        // reports missing_required_parameter. explorer.exe opens a folder
+        // instead of the browser. One raw command line keeps the quotes.
+        use std::os::windows::process::CommandExt;
+        let mut command = Command::new("cmd");
+        command.raw_arg(format!("/C start \"\" \"{trimmed}\""));
+        command.spawn().map_err(|e| e.to_string())?;
         return Ok(());
     }
     #[cfg(target_os = "linux")]
