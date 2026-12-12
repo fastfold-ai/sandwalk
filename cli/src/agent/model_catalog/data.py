@@ -18,9 +18,14 @@ class CatalogModel(TypedDict):
 AVAILABLE_MODELS: dict[str, list[tuple[str, str, str]]] = {
     "anthropic": [
         (
+            "claude-fable-5-2",
+            "Fable 5.2",
+            "Latest Fable for demanding reasoning and long-horizon agents (1M context)",
+        ),
+        (
             "claude-fable-5-1",
             "Fable 5.1",
-            "Latest Fable for long-horizon agents and demanding reasoning (1M context)",
+            "Previous Fable for long-horizon agents and demanding reasoning (1M context)",
         ),
         (
             "claude-opus-5-5",
@@ -68,6 +73,37 @@ AVAILABLE_MODELS: dict[str, list[tuple[str, str, str]]] = {
         ("gpt-5.4-nano", "GPT-5.4 Nano", "Cheapest GPT-5.4-class model for high-volume simple tasks"),
         ("gpt-5-mini", "GPT-5 Mini", "Near-frontier model for cost-sensitive low-latency workloads"),
         ("gpt-5-nano", "GPT-5 Nano", "Cheapest GPT-5-class model for simple high-volume tasks"),
+    ],
+    # Claude Code subscription. Same current Claude models, billed to the plan.
+    "claude-plan": [
+        (
+            "claude-fable-5-2",
+            "Fable 5.2",
+            "Latest Fable on your Claude plan (1M context)",
+        ),
+        (
+            "claude-fable-5-1",
+            "Fable 5.1",
+            "Previous Fable on your Claude plan (1M context)",
+        ),
+        (
+            "claude-opus-5-5",
+            "Opus 5.5",
+            "Long-running agentic coding on your Claude plan (1M context)",
+        ),
+        (
+            "claude-opus-5",
+            "Opus 5",
+            "Complex agentic coding on your Claude plan (1M context)",
+        ),
+        ("claude-sonnet-5-5", "Sonnet 5.5", "Speed and intelligence on your Claude plan (1M context)"),
+        (
+            "claude-haiku-5-5",
+            "Haiku 5.5",
+            "Fastest Claude on your Claude plan",
+        ),
+        ("claude-sonnet-5", "Sonnet 5", "Balanced Sonnet on your Claude plan"),
+        ("claude-fable-5", "Fable 5", "Previous Fable on your Claude plan"),
     ],
     # Sign in with ChatGPT: same OpenAI models, billed to the user's Plus/Pro plan
     # via OAuth. Only the Responses-API-capable GPT-5/6 rows are offered.
@@ -541,6 +577,49 @@ AVAILABLE_MODELS: dict[str, list[tuple[str, str, str]]] = {
             "Muse Spark 1.1",
             "Previous Muse Spark release on Meta Model API (1M context)",
         ),
+    ],
+    # Listed last so a shared id still resolves to its native provider.
+    # Cursor plan, through the official Cursor CLI. Effort and Fast are added to
+    # the id at send time (``grok-4.7`` + medium + fast → ``grok-4.7-medium-fast``).
+    "cursor-plan": [
+        ("auto", "Auto", "Cursor picks the model on your Cursor plan"),
+        ("composer-2.5", "Composer 2.5", "Cursor's own coding model on your Cursor plan"),
+        ("composer-2.5-fast", "Composer 2.5 Fast", "Faster Composer on your Cursor plan"),
+        ("claude-fable-5-2", "Fable 5.2", "Latest Fable on your Cursor plan (1M context)"),
+        ("claude-opus-5-5", "Opus 5.5", "Opus 5.5 on your Cursor plan (1M context)"),
+        ("claude-sonnet-5-5", "Sonnet 5.5", "Sonnet 5.5 on your Cursor plan"),
+        ("claude-haiku-5-5", "Haiku 5.5", "Fastest Claude on your Cursor plan"),
+        ("gpt-6.3-astra", "GPT-6.3 Astra", "GPT-6.3 Astra on your Cursor plan"),
+        ("gpt-6.2-sol", "GPT-6.2 Sol", "GPT-6.2 Sol on your Cursor plan"),
+        ("gpt-5.6-sol", "GPT-5.6 Sol", "GPT-5.6 Sol on your Cursor plan (1M context)"),
+        ("gpt-5.3-codex", "Codex 5.3", "Codex 5.3 on your Cursor plan"),
+        ("grok-4.7", "Grok 4.7", "Grok 4.7 on your Cursor plan"),
+        ("gemini-4-neon", "Gemini 4 Neon", "Gemini 4 Neon on your Cursor plan"),
+        ("muse-wonder-1.0", "Muse Wonder 1.0", "Muse Wonder on your Cursor plan"),
+        ("kimi-k3", "Kimi K3", "Kimi K3 on your Cursor plan"),
+    ],
+    # Grok plan, through xAI's official Grok CLI. A model the account does not
+    # list falls back to the CLI's default model.
+    "grok-plan": [
+        ("grok-4.7", "Grok 4.7", "Latest Grok on your Grok plan"),
+        ("grok-4.6", "Grok 4.6", "Grok 4.6 on your Grok plan"),
+        ("grok-4.5", "Grok 4.5", "Grok 4.5 on your Grok plan"),
+    ],
+    # Google plan, through the Antigravity CLI. A model the account does not
+    # list falls back to the CLI's default model.
+    # Free OpenCode models. Only the OpenCode CLI is allowed to call them.
+    "opencode-plan": [
+        ("deepseek-v4.1-flash-free", "DeepSeek V4.1 Flash Free", "Free open-source model"),
+        ("glm-5.3-flash-free", "GLM 5.3 Flash Free", "Free open-source model"),
+        ("big-pickle", "Big Pickle", "Free open-source model"),
+        ("mimo-v2.6-flash-free", "MiMo V2.6 Flash Free", "Free open-source model"),
+        ("nemotron-3.5-super-vl-free", "Nemotron 3.5 Super VL Free", "Free open-source model"),
+    ],
+    "google-plan": [
+        ("gemini-4-neon", "Gemini 4 Neon", "Gemini 4 Neon on your Google plan"),
+        ("gemini-4-carbon", "Gemini 4 Carbon", "Gemini 4 Carbon on your Google plan"),
+        ("gemini-4-hydrogen", "Gemini 4 Hydrogen", "Gemini 4 Hydrogen on your Google plan"),
+        ("gemini-4-argon", "Gemini 4 Argon", "Gemini 4 Argon on your Google plan"),
     ],
 }
 

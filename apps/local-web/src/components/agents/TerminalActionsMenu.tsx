@@ -4,12 +4,12 @@ import { Archive, Folder, Pencil, Pin, Trash2, X } from 'lucide-react'
 import { ConvertTerminalItem } from '@/components/agents/ExternalAgentMenuBlocks'
 import { ProjectPicker } from '@/components/agents/ProjectPicker'
 import { SplitMenuBlock } from '@/components/agents/split-menu'
-import { TerminalThemeSubmenu } from '@/components/agents/TerminalThemeSubmenu'
 import {
   TabContextItem,
   TabContextSeparator,
   TabInlineColorRow
 } from '@/components/agents/tab-context-menu'
+import { TerminalThemeSubmenu } from '@/components/agents/TerminalThemeSubmenu'
 import type { PaneSplitDirection, PaneSplitTarget } from '@/lib/pane-split'
 
 /**

@@ -7,6 +7,7 @@ from agent.model_catalog.data import AVAILABLE_MODELS, CUSTOM_OPENAI_COMPATIBLE_
 # Stale UI/config ids → current provider API ids.
 CATALOG_MODEL_ALIASES: dict[str, str] = {
     "gemini-3.1-pro": "gemini-3.1-pro-preview",
+    "claude-fable-5.2": "claude-fable-5-2",
     "claude-fable-5.1": "claude-fable-5-1",
 }
 

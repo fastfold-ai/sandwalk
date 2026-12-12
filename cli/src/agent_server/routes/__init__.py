@@ -11,11 +11,15 @@ from agent_server.routes.automations import register_automation_and_ssh_routes
 from agent_server.routes.bench import register_bench_routes
 from agent_server.routes.capy import register_capy_routes
 from agent_server.routes.chatgpt_auth import register_chatgpt_auth_routes
+from agent_server.routes.claude_subscription import register_claude_subscription_routes
 from agent_server.routes.connectors import register_connector_routes
+from agent_server.routes.cursor_subscription import register_cursor_subscription_routes
 from agent_server.routes.dashboard_layout import register_dashboard_layout_routes
 from agent_server.routes.datasets_tools import register_dataset_tool_routes
 from agent_server.routes.events_mux import register_events_mux_routes
 from agent_server.routes.external_agents import register_external_agent_routes
+from agent_server.routes.google_subscription import register_google_subscription_routes
+from agent_server.routes.grok_subscription import register_grok_subscription_routes
 from agent_server.routes.health import register_health_routes
 from agent_server.routes.integrations import register_integration_routes
 from agent_server.routes.library import register_library_routes
@@ -30,6 +34,8 @@ from agent_server.routes.memory import register_memory_routes
 from agent_server.routes.model_profiles import register_model_profile_routes
 from agent_server.routes.models import register_model_routes
 from agent_server.routes.offline_status import register_offline_status_routes
+from agent_server.routes.opencode_connect import register_opencode_connect_routes
+from agent_server.routes.opencode_plan import register_opencode_plan_routes
 from agent_server.routes.projects import register_project_routes
 from agent_server.routes.session_events_global import (
     register_session_events_global_routes,
@@ -57,8 +63,14 @@ def register_all_routes(app: FastAPI, deps: AppDeps) -> None:
     """Register every `/v1/*` route on `app`. Auth middleware is wired separately."""
     register_auth_routes(app, deps)
     register_chatgpt_auth_routes(app, deps)
+    register_cursor_subscription_routes(app, deps)
+    register_google_subscription_routes(app, deps)
+    register_grok_subscription_routes(app, deps)
+    register_claude_subscription_routes(app, deps)
     register_health_routes(app, deps)
     register_offline_status_routes(app, deps)
+    register_opencode_connect_routes(app, deps)
+    register_opencode_plan_routes(app, deps)
     register_mcp_server_routes(app, deps)
     register_mcp_server_manage_routes(app, deps)
     register_mcp_server_connect_routes(app, deps)

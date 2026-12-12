@@ -17,12 +17,13 @@ import {
   type ComposerModelPreferences,
   formatContextWindow,
   formatLlamaModelLabel,
+  formatModelEffortBadge,
   formatReasoningEffortLabel,
   isComposerModelSelected,
   isLlamaWeightId,
   rankComposerModelOptions,
-  resolveComposerModelOption
-} from '@/lib/composer-models'
+  resolveComposerModelOption,
+  subscriptionProviderLabel} from '@/lib/composer-models'
 import { cn } from '@/lib/utils'
 
 export function ComposerModelPicker({
@@ -64,7 +65,6 @@ export function ComposerModelPicker({
 }) {
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const [modelPickerOpen, setModelPickerOpen] = useState(false)
-  const [sideOffset, setSideOffset] = useState(8)
   const [modelSearch, setModelSearch] = useState('')
   const [flyout, setFlyout] = useState<'model' | 'effort' | 'context' | null>(null)
   const [llamaContext, setLlamaContext] = useState(4096)
@@ -75,6 +75,57 @@ export function ComposerModelPicker({
     favorites: [],
     recent: []
   })
+  const [planByProvider, setPlanByProvider] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    if (!client) return
+    let cancelled = false
+    void Promise.all([
+      client.listClaudeAccounts().catch(() => null),
+      client.getChatGPTAuthStatus().catch(() => null),
+      client.listCursorAccounts().catch(() => null),
+      client.listGrokAccounts().catch(() => null),
+      client.listGoogleAccounts().catch(() => null)
+    ]).then(([claude, chatgpt, cursor, grok, google]) => {
+      if (cancelled) return
+      const next: Record<string, string> = {}
+      const cursorLabel = subscriptionProviderLabel(
+        'cursor-plan',
+        cursor?.accounts?.find(account => account.connected)?.plan
+      )
+      if (cursorLabel) next['cursor-plan'] = cursorLabel
+      const grokLabel = subscriptionProviderLabel(
+        'grok-plan',
+        grok?.accounts?.find(account => account.connected)?.plan
+      )
+      if (grokLabel) next['grok-plan'] = grokLabel
+      const googleLabel = subscriptionProviderLabel(
+        'google-plan',
+        google?.accounts?.find(account => account.connected)?.plan
+      )
+      if (googleLabel) next['google-plan'] = googleLabel
+      const claudeAccount =
+        claude?.accounts?.find(account => account.id === 'default' && account.connected) ||
+        claude?.accounts?.find(account => account.connected)
+      const claudeLabel = subscriptionProviderLabel('claude-plan', claudeAccount?.plan)
+      if (claudeLabel) next['claude-plan'] = claudeLabel
+      const chatgptAccount =
+        chatgpt?.accounts?.find(account => account.active) ||
+        (chatgpt?.connected ? chatgpt.accounts?.[0] : undefined)
+      const chatgptLabel = subscriptionProviderLabel(
+        'openai-chatgpt',
+        chatgptAccount?.plan
+      )
+      if (chatgptLabel) next['openai-chatgpt'] = chatgptLabel
+      setPlanByProvider(next)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [client])
+
+  const providerLabel = (provider: string, fallback: string) =>
+    planByProvider[provider] || fallback
 
   const unresolvedLlama =
     runtimeSettings?.model && isLlamaWeightId(runtimeSettings.model)
@@ -118,6 +169,16 @@ export function ComposerModelPicker({
   const selectedFast = Boolean(
     runtimeSettings?.reasoningFast ?? selectedModel.reasoningFast
   )
+  const effortBadge = supportsReasoningEffort
+    ? formatModelEffortBadge({
+        reasoningEffort: selectedEffort,
+        reasoningFast:
+          selectedFast && selectedModel.supportsReasoningFast !== false
+      })
+    : ''
+  const triggerText =
+    triggerLabel ||
+    (effortBadge ? `${selectedModel.label} ${effortBadge}` : selectedModel.label)
   const contextLabel = formatContextWindow(selectedModel.contextWindow)?.replace(/k$/, 'K')
   const effortOptions =
     selectedModel.reasoningEffortOptions &&
@@ -218,15 +279,6 @@ export function ComposerModelPicker({
     <Popover
       open={modelPickerOpen}
       onOpenChange={open => {
-        if (open) {
-          const button = triggerRef.current
-          const form = button?.closest('form')
-          if (button && form) {
-            const buttonBox = button.getBoundingClientRect()
-            const formBox = form.getBoundingClientRect()
-            setSideOffset(Math.max(8, buttonBox.top - formBox.top + 8))
-          }
-        }
         setModelPickerOpen(open)
         if (!open) {
           setModelSearch('')
@@ -238,23 +290,29 @@ export function ComposerModelPicker({
         <button
           ref={triggerRef}
           type="button"
+          aria-label={triggerText}
           title={
             selectedModel.speed
-              ? `${selectedModel.label} · ${selectedModel.speed}`
-              : selectedModel.label
+              ? `${triggerText} · ${providerLabel(selectedModel.provider, selectedModel.speed)}`
+              : triggerText
           }
           className="text-muted-foreground hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md py-1 text-[13px]"
         >
           <span className="whitespace-nowrap">
             {triggerLabel || selectedModel.label}
           </span>
+          {!triggerLabel && effortBadge ? (
+            <span className="whitespace-nowrap text-[11px] text-muted-foreground/70">
+              {effortBadge}
+            </span>
+          ) : null}
           <ChevronDown className="size-3.5 shrink-0 opacity-60" />
         </button>
       </PopoverTrigger>
       <PopoverContent
         align="start"
         side="top"
-        sideOffset={sideOffset}
+        sideOffset={8}
         collisionPadding={12}
         className="z-[90] w-auto overflow-visible border-0 bg-transparent p-0 shadow-none"
         onCloseAutoFocus={event => event.preventDefault()}
@@ -369,7 +427,7 @@ export function ComposerModelPicker({
               >
                 <span>Provider</span>
                 <span className="text-muted-foreground truncate">
-                  {selectedModel.speed}
+                  {providerLabel(selectedModel.provider, selectedModel.speed)}
                 </span>
               </div>
             ) : null}
@@ -497,7 +555,7 @@ export function ComposerModelPicker({
                             <span className="flex shrink-0 items-center gap-1.5">
                               {option.speed ? (
                                 <span className="text-muted-foreground text-xs">
-                                  {option.speed}
+                                  {providerLabel(option.provider, option.speed)}
                                 </span>
                               ) : null}
                               {selected ? (

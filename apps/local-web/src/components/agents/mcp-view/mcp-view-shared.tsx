@@ -35,6 +35,7 @@ export const MCP_ICONS: Record<string, { src: string; invertInDark?: boolean }> 
   exa: { src: '/integrations/exa.png' },
   huggingface: { src: '/integrations/huggingface.png' },
   tavily: { src: '/tavily-color.png' },
+  fastfold: { src: '/ff_simbol_color.svg' },
   linear: { src: '/integrations/linear.png' },
   omnigraph: { src: '/integrations/omnigraph.png' },
 }

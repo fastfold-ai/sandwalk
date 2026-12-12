@@ -49,12 +49,17 @@ export function filterModelCatalog(
 export const CLOUD_PROVIDERS = [
   { value: 'openai', label: 'OpenAI' },
   { value: 'openai-chatgpt', label: 'ChatGPT plan' },
+  { value: 'claude-plan', label: 'Claude plan' },
+  { value: 'cursor-plan', label: 'Cursor plan' },
+  { value: 'grok-plan', label: 'Grok plan' },
+  { value: 'google-plan', label: 'Google plan' },
   { value: 'anthropic', label: 'Anthropic' },
   { value: 'google', label: 'Google Gemini' },
   { value: 'xai', label: 'xAI (Grok)' },
   { value: 'moonshot', label: 'Kimi' },
   { value: 'nvidia', label: 'NVIDIA' },
   { value: 'opencode', label: 'OpenCode Zen' },
+  { value: 'opencode-plan', label: 'OpenCode Free' },
   { value: 'deepseek', label: 'DeepSeek' },
   { value: 'minimax', label: 'MiniMax' },
   { value: 'mistral', label: 'Mistral' },
@@ -270,9 +275,9 @@ export const LLM_API_KEY_COPY: Record<
     cardTitle: 'OpenCode Zen',
     title: 'OpenCode Zen API Key',
     description:
-      'Pay-as-you-go access to curated coding models (GPT, Claude, Gemini, Kimi, DeepSeek, and more).',
+      'Paid OpenAI-compatible access at opencode.ai. Free models only run inside the OpenCode app.',
     hostLabel: 'opencode.ai',
-    placeholderUnset: 'Enter your OpenCode Zen API Key'
+    placeholderUnset: 'Enter your OpenCode API Key'
   },
   deepseek: {
     cardTitle: 'DeepSeek',

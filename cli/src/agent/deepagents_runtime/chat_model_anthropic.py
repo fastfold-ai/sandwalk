@@ -19,6 +19,7 @@ def build_anthropic_chat_model(config, *, temperature: float):
     )
     from agent.model_catalog import (
         anthropic_model_omits_temperature,
+        anthropic_model_supports_fast_mode,
         effective_anthropic_effort,
         get_model_reasoning,
         model_supports_reasoning_effort,
@@ -47,5 +48,10 @@ def build_anthropic_chat_model(config, *, temperature: float):
             default_effort=str(config.get("llm.reasoning_effort") or "medium"),
             default_fast=bool(config.get("llm.reasoning_fast", False)),
         )
+        if fast and anthropic_model_supports_fast_mode(model):
+            # Fast mode: same model, faster output, higher price. The chosen
+            # effort is kept. Other Claude models still map Fast to low effort.
+            kwargs["model_kwargs"] = {"speed": "fast"}
+            fast = False
         kwargs["effort"] = effective_anthropic_effort(effort=effort, fast=fast)
     return init_chat_model(f"anthropic:{model}", **kwargs)

@@ -962,16 +962,32 @@ export type IntegrationUnlock = {
 }
 
 /** Sign in with ChatGPT connection state (server never sends tokens). */
+export type ChatGPTAccount = {
+  id: string
+  email: string | null
+  active: boolean
+  planUsage: boolean
+  plan?: string | null
+}
+
 export type ChatGPTAuthStatus = {
   connected: boolean
   email: string | null
   planUsage: boolean
   expiresAt: number | null
+  accounts?: ChatGPTAccount[]
+  pending?: boolean
+  continueUrl?: string | null
+  continueState?: string | null
+  loginPhase?: 'idle' | 'installing' | 'waiting' | 'error' | string
+  loginDetail?: string | null
 }
 
 export type ChatGPTAuthStart = {
   url: string
   state: string
+  codex?: boolean
+  phase?: string
 }
 
 export type IntegrationSummary = {

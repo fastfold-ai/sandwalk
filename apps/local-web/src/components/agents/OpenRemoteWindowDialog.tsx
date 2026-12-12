@@ -35,11 +35,11 @@ import {
   openDesktopWindow,
   scanLanDesktopServers
 } from '@/lib/desktop'
+import { persistRememberedApiKey } from '@/lib/remembered-auth'
 import {
   rememberRemoteHostname,
   rememberRemotePlatform
 } from '@/lib/remote-hostname'
-import { persistRememberedApiKey } from '@/lib/remembered-auth'
 import { resolveBackendApiKey } from '@/lib/resolve-backend-api-key'
 import { cn } from '@/lib/utils'
 

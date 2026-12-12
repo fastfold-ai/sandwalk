@@ -1,34 +1,39 @@
 import type { LocalAgentClient } from '@sandwalk/agent-local-client'
+import { ChevronRight } from 'lucide-react'
 import type {
   IntegrationSummary,
+  ModelProfile,
   RuntimeSettings
 } from '@sandwalk/agent-ui-core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
+import { IntegrationIcon } from '@/components/agents/IntegrationIcon'
 import {
   type ComposerModelOption,
   toComposerModelOptions
 } from '@/lib/composer-models'
 
 import { ChatGPTSignInCard } from './models-view/ChatGPTSignInCard'
+import { ClaudeSubscriptionCard } from './models-view/ClaudeSubscriptionCard'
+import { CursorSubscriptionCard } from './models-view/CursorSubscriptionCard'
+import { GoogleSubscriptionCard } from './models-view/GoogleSubscriptionCard'
+import { ModelsProfileDialog } from './models-view/models-profile-dialog'
+import { ModelsProfilesSection } from './models-view/models-view-settings-profiles'
+import { applyBackendDefaults } from './models-view/models-view-utils'
+import { useModelsViewProfiles } from './models-view/use-models-view-profiles'
+import { OpenCodeConnectCard } from './models-view/OpenCodeConnectCard'
+import { GrokSubscriptionCard } from './models-view/GrokSubscriptionCard'
+import { PROVIDERS_WITH_PLAN_CARD, ProviderKeyContext } from './models-view/ProviderKeyRow'
 import { OnboardingModelCloudPanel } from './onboarding/onboarding-model-cloud-panel'
 import { OnboardingModelDefaultPicker } from './onboarding/onboarding-model-default-picker'
-import { OnboardingModelLocalPanel } from './onboarding/onboarding-model-local-panel'
-import {
-  LLM_API_KEY_ORDER,
-  type OnboardingBackendValue,
-  OnboardingChip,
-  PROFILE_BACKENDS
-} from './onboarding/onboarding-model-shared'
-
-type Mode = 'cloud' | 'local'
+import { LLM_API_KEY_ORDER } from './onboarding/onboarding-model-shared'
 
 export function OnboardingModelStep({
   client
 }: {
   client: LocalAgentClient
 }) {
-  const [mode, setMode] = useState<Mode>('cloud')
+  const [localProfiles, setLocalProfiles] = useState<ModelProfile[]>([])
   const [integrations, setIntegrations] = useState<IntegrationSummary[]>([])
   const [loadingIntegrations, setLoadingIntegrations] = useState(true)
 
@@ -48,21 +53,6 @@ export function OnboardingModelStep({
   const [defaultSaved, setDefaultSaved] = useState(false)
   const [showDefaultPicker, setShowDefaultPicker] = useState(false)
 
-  const [localBackend, setLocalBackend] = useState<OnboardingBackendValue>('ollama')
-  const [localUrl, setLocalUrl] = useState<string>(PROFILE_BACKENDS[0]!.baseUrl)
-  const [localKey, setLocalKey] = useState('')
-  const [showLocalKey, setShowLocalKey] = useState(false)
-  const [localLabel, setLocalLabel] = useState<string>(
-    PROFILE_BACKENDS[0]!.defaultLabel
-  )
-  const [discoverBusy, setDiscoverBusy] = useState(false)
-  const [discoveredModels, setDiscoveredModels] = useState<string[]>([])
-  const [discoverSource, setDiscoverSource] = useState<string | null>(null)
-  const [discoverError, setDiscoverError] = useState<string | null>(null)
-  const [selectedModel, setSelectedModel] = useState<string | null>(null)
-  const [localBusy, setLocalBusy] = useState(false)
-  const [localSaved, setLocalSaved] = useState(false)
-
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -72,10 +62,32 @@ export function OnboardingModelStep({
       (item): item is IntegrationSummary => Boolean(item)
     )
   }, [integrations])
-
-  const selectedBackend =
-    PROFILE_BACKENDS.find(item => item.value === localBackend) ||
-    PROFILE_BACKENDS[0]!
+  const keyOnlyProviders = useMemo(
+    () =>
+      cloudProviders.filter(
+        item => !(PROVIDERS_WITH_PLAN_CARD as readonly string[]).includes(item.key)
+      ),
+    [cloudProviders]
+  )
+  const providerKeys = useMemo(
+    () => ({
+      statusFor: (integrationKey: string) => {
+        const item = integrations.find(entry => entry.key === integrationKey)
+        if (!item) return null
+        return item.configured ? ('connected' as const) : ('unset' as const)
+      },
+        open: (integrationKey: string) => {
+        setSelectedCloud(integrationKey)
+        setCloudKey('')
+        setShowCloudKey(false)
+        setCloudSaved(false)
+        setShowDefaultPicker(false)
+        setError(null)
+        setNotice(null)
+      }
+    }),
+    [integrations]
+  )
 
   const selectedIntegration = cloudProviders.find(
     item => item.key === selectedCloud
@@ -97,9 +109,29 @@ export function OnboardingModelStep({
     }
   }, [client])
 
+  const loadProfiles = useCallback(async () => {
+    try {
+      setLocalProfiles(await client.listModelProfiles({ includeCloud: false }))
+    } catch {
+      setLocalProfiles([])
+    }
+  }, [client])
+
   useEffect(() => {
     void refreshIntegrations()
-  }, [refreshIntegrations])
+    void loadProfiles()
+  }, [refreshIntegrations, loadProfiles])
+
+  const profiles = useModelsViewProfiles({
+    localProfiles,
+    load: loadProfiles,
+    setError,
+    onCreateProfile: input => client.createModelProfile(input),
+    onUpdateProfile: (profileId, input) => client.updateModelProfile(profileId, input),
+    onDeleteProfile: profileId => client.deleteModelProfile(profileId),
+    onProbeProfile: profileId => client.probeModelProfile(profileId),
+    onDiscoverEndpoint: input => client.discoverModelEndpoint(input)
+  })
 
   const loadProviderModels = useCallback(
     async (providerKey: string) => {
@@ -161,19 +193,6 @@ export function OnboardingModelStep({
     },
     [client]
   )
-
-  const pickBackend = (value: OnboardingBackendValue) => {
-    const next = PROFILE_BACKENDS.find(item => item.value === value)
-    if (!next) return
-    setLocalBackend(next.value)
-    setLocalUrl(next.baseUrl)
-    setLocalLabel(next.defaultLabel)
-    setDiscoveredModels([])
-    setDiscoverSource(null)
-    setDiscoverError(null)
-    setSelectedModel(null)
-    setLocalSaved(false)
-  }
 
   const saveCloud = async () => {
     if (!selectedIntegration) {
@@ -279,150 +298,97 @@ export function OnboardingModelStep({
     }
   }
 
-  const discoverLocal = async () => {
-    setDiscoverBusy(true)
-    setDiscoverError(null)
+  const onPlanConnected = async (provider: string, label: string) => {
     setError(null)
-    setNotice(null)
+    setSelectedCloud(null)
+    setChatGPTConnected(provider === CHATGPT_PROVIDER)
     try {
-      const result = await client.discoverModelEndpoint({
-        backend: localBackend,
-        baseUrl: localUrl.trim() || selectedBackend.baseUrl,
-        apiKey: localKey.trim() || null
-      })
-      const models = result.models || []
-      setDiscoveredModels(models)
-      setDiscoverSource(result.modelsSource || null)
-      setSelectedModel(null)
-      if (result.error) {
-        setDiscoverError(result.error)
-      } else if (!models.length) {
-        setDiscoverError('No models found at this endpoint.')
-      } else {
-        setNotice(
-          `Found ${models.length} healthy model${models.length === 1 ? '' : 's'}${
-            result.modelsSource ? ` via ${result.modelsSource}` : ''
-          }. Pick one for your first chat.`
-        )
-      }
+      await client.updateRuntimeSettings({ provider })
+      setNotice(`${label} connected. Pick a default model below.`)
+      setShowDefaultPicker(true)
+      await loadProviderModels(provider)
     } catch (err) {
-      setDiscoverError(
-        err instanceof Error ? err.message : 'Discovery failed.'
+      setError(
+        err instanceof Error ? err.message : 'Connected, but the models could not be loaded.'
       )
-      setDiscoveredModels([])
-      setSelectedModel(null)
-    } finally {
-      setDiscoverBusy(false)
     }
   }
 
-  const saveLocal = async (modelId?: string) => {
-    const model = modelId || selectedModel
-    if (!model) {
-      setError('Pick a discovered model for your first chat.')
-      return
-    }
-    if (modelId) setSelectedModel(modelId)
-    setError(null)
-    setNotice(null)
-    setLocalBusy(true)
-    try {
-      await client.createModelProfile({
-        id: localBackend === 'llama' ? 'llama_local' : undefined,
-        label: localLabel.trim() || selectedBackend.defaultLabel,
-        backend: localBackend,
-        baseUrl: localUrl.trim() || selectedBackend.baseUrl,
-        apiKey: localKey.trim() || undefined,
-        defaultModel: model,
-        setActive: true,
-        setDefault: true
-      })
-      await client.updateRuntimeSettings({
-        provider: 'openai',
-        model
-      })
-      setLocalSaved(true)
-      setNotice(
-        `${model} will start your first chat. You can change it anytime.`
-      )
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Could not save local profile.'
-      )
-    } finally {
-      setLocalBusy(false)
-    }
+  const llamaRuntime = {
+    load: () => client.llamaRuntimeStatus(),
+    ensure: () => client.llamaRuntimeEnsure(),
+    catalog: (query?: string) => client.llamaRuntimeCatalog(query),
+    install: (repo: string, quant?: string | null) =>
+      client.llamaRuntimeInstall(repo, quant ?? undefined),
+    remove: (modelId: string) => client.llamaRuntimeRemove(modelId),
+    loadModel: (modelId: string) => client.llamaRuntimeLoad(modelId),
+    unloadModel: (modelId: string) => client.llamaRuntimeUnload(modelId),
+    update: () => client.llamaRuntimeUpdate()
   }
 
   return (
-    <div className="space-y-4">
-      <ChatGPTSignInCard
-        client={client}
-        compact
-        onConnected={onChatGPTConnected}
-        onDisconnected={onChatGPTDisconnected}
-      />
-      <div className="border-border/70 space-y-2 rounded-xl border p-3">
-        <div className="flex items-start gap-3">
-          <span className="bg-muted/50 grid size-9 shrink-0 place-items-center rounded-lg">
-            <img src="/local-llm/llama.png" alt="" className="size-5" />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">Llama</p>
-            <p className="text-muted-foreground mt-0.5 text-xs leading-relaxed">
-              Run a model on this machine. One click installs it, then you pick
-              the model for your first chat.
+    <div className="space-y-6">
+      <div className="space-y-3">
+          <div>
+            <h3 className="text-base font-semibold">Cloud</h3>
+            <p className="text-muted-foreground mt-1 text-sm">
+              Sign in with a plan you already pay for, or add an API key.
             </p>
           </div>
-        </div>
-        <button
-          type="button"
-          className="bg-foreground text-background inline-flex h-8 items-center rounded-md px-3 text-sm font-medium"
-          onClick={() => {
-            setMode('local')
-            pickBackend('llama')
-            setError(null)
-            setNotice(null)
-            void client.llamaRuntimeEnsure()
-          }}
-        >
-          Set up Llama
-        </button>
+          <ProviderKeyContext.Provider value={providerKeys}>
+            <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
+              <ChatGPTSignInCard
+                client={client}
+                onConnected={onChatGPTConnected}
+                onDisconnected={onChatGPTDisconnected}
+              />
+              <ClaudeSubscriptionCard client={client} layout="row" />
+              <GoogleSubscriptionCard
+                client={client}
+                onChanged={() => void onPlanConnected('google-plan', 'Google')}
+              />
+              <GrokSubscriptionCard
+                client={client}
+                onChanged={() => void onPlanConnected('grok-plan', 'Grok')}
+              />
+              <OpenCodeConnectCard
+                client={client}
+                onChanged={() => void onPlanConnected('opencode-plan', 'OpenCode')}
+              />
+              <CursorSubscriptionCard
+                client={client}
+                onChanged={() => void onPlanConnected('cursor-plan', 'Cursor')}
+              />
+              {keyOnlyProviders.map(item => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => providerKeys.open(item.key)}
+                  className="hover:bg-muted/40 flex h-[4.75rem] items-center gap-3 rounded-xl border px-2.5 text-left transition-colors"
+                >
+                  <span className="bg-muted/60 grid size-8 shrink-0 place-items-center rounded-full">
+                    <IntegrationIcon integration={item} size="sm" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{item.name}</span>
+                    <span
+                      className={
+                        item.configured
+                          ? 'text-xs font-medium text-emerald-600 dark:text-emerald-400'
+                          : 'text-muted-foreground block text-xs'
+                      }
+                    >
+                      {item.configured ? 'Connected' : 'Not set up'}
+                    </span>
+                  </span>
+                  <ChevronRight className="text-muted-foreground size-4 shrink-0" />
+                </button>
+              ))}
+            </div>
+          </ProviderKeyContext.Provider>
       </div>
-      <div className="flex flex-wrap gap-2">
-        <OnboardingChip
-          selected={mode === 'cloud'}
-          onClick={() => {
-            setMode('cloud')
-            setError(null)
-            setNotice(null)
-          }}
-        >
-          Cloud
-        </OnboardingChip>
-        <OnboardingChip
-          selected={mode === 'local'}
-          onClick={() => {
-            setMode('local')
-            setError(null)
-            setNotice(null)
-            setShowDefaultPicker(false)
-          }}
-        >
-          Local
-        </OnboardingChip>
-      </div>
-
-      {mode === 'cloud' ? (
-        <>
-          <div className="flex items-center gap-3">
-            <span className="bg-border/70 h-px flex-1" />
-            <span className="text-muted-foreground text-[11px] tracking-wide uppercase">
-              or add an API key
-            </span>
-            <span className="bg-border/70 h-px flex-1" />
-          </div>
           <OnboardingModelCloudPanel
+            showGrid={false}
             loadingIntegrations={loadingIntegrations}
             cloudProviders={cloudProviders}
             selectedCloud={selectedCloud}
@@ -450,6 +416,7 @@ export function OnboardingModelStep({
             }}
             onToggleShowKey={() => setShowCloudKey(open => !open)}
             onSave={() => void saveCloud()}
+            onDismiss={() => setSelectedCloud(null)}
           />
           {showDefaultPicker && (selectedIntegration || chatGPTConnected) ? (
             <OnboardingModelDefaultPicker
@@ -466,57 +433,50 @@ export function OnboardingModelStep({
               onModelSelect={selectDefaultModel}
             />
           ) : null}
-        </>
-      ) : (
-        <OnboardingModelLocalPanel
-          localBackend={localBackend}
-          localUrl={localUrl}
-          localKey={localKey}
-          showLocalKey={showLocalKey}
-          localLabel={localLabel}
-          discoverBusy={discoverBusy}
-          discoveredModels={discoveredModels}
-          discoverSource={discoverSource}
-          discoverError={discoverError}
-          selectedModel={selectedModel}
-          localBusy={localBusy}
-          localSaved={localSaved}
-          selectedBackend={selectedBackend}
-          onPickBackend={pickBackend}
-          onLocalLabelChange={value => {
-            setLocalLabel(value)
-            setLocalSaved(false)
-          }}
-          onLocalUrlChange={value => {
-            setLocalUrl(value)
-            setLocalSaved(false)
-            setDiscoveredModels([])
-            setSelectedModel(null)
-          }}
-          onLocalKeyChange={value => {
-            setLocalKey(value)
-            setLocalSaved(false)
-          }}
-          onToggleShowKey={() => setShowLocalKey(open => !open)}
-          onDiscover={() => void discoverLocal()}
-          llamaRuntime={{
-            load: () => client.llamaRuntimeStatus(),
-            ensure: () => client.llamaRuntimeEnsure(),
-            catalog: query => client.llamaRuntimeCatalog(query),
-            install: (repo, quant) => client.llamaRuntimeInstall(repo, quant),
-            remove: modelId => client.llamaRuntimeRemove(modelId),
-            loadModel: modelId => client.llamaRuntimeLoad(modelId),
-            unloadModel: modelId => client.llamaRuntimeUnload(modelId),
-            update: () => client.llamaRuntimeUpdate()
-          }}
-          onUseLlama={modelId => void saveLocal(modelId)}
-          onSave={() => void saveLocal()}
-          onSelectModel={modelId => {
-            setSelectedModel(modelId)
-            setLocalSaved(false)
-          }}
-        />
-      )}
+      <ModelsProfilesSection
+        open
+        localProfiles={localProfiles}
+        probeStatusById={profiles.probeStatusById}
+        onOpenChange={() => undefined}
+        onOpenCreate={profiles.openCreate}
+        onOpenEdit={profiles.openEdit}
+        llamaRuntime={llamaRuntime}
+        onUseLlamaModel={modelId => void profiles.saveProfile(modelId)}
+      />
+      <ModelsProfileDialog
+        open={profiles.dialogOpen}
+        editing={profiles.editing}
+        form={profiles.form}
+        selectedBackend={profiles.selectedBackend}
+        savingProfile={profiles.savingProfile}
+        discovering={profiles.discovering}
+        testingProfile={profiles.testingProfile}
+        testResult={profiles.testResult}
+        discoveredModels={profiles.discoveredModels}
+        discoverSource={profiles.discoverSource}
+        discoverError={profiles.discoverError}
+        showProfileApiKey={profiles.showProfileApiKey}
+        onOpenChange={open => {
+          profiles.setDialogOpen(open)
+          if (!open) {
+            profiles.resetDiscoverState()
+            profiles.resetProfileDialogSecrets()
+          }
+        }}
+        onFormChange={profiles.setForm}
+        onBackendChange={backend => {
+          profiles.setForm(prev => applyBackendDefaults(backend, prev))
+          profiles.resetDiscoverState()
+        }}
+        onDiscoverModels={() => void profiles.discoverModels()}
+        onTestProfile={() => void profiles.testProfile()}
+        onSaveProfile={() => void profiles.saveProfile()}
+        onRemoveProfile={profile => void profiles.removeProfile(profile)}
+        onShowProfileApiKeyChange={profiles.setShowProfileApiKey}
+        onResetDiscoverState={profiles.resetDiscoverState}
+        llamaRuntime={llamaRuntime}
+        onUseLlamaModel={modelId => void profiles.saveProfile(modelId)}
+      />
 
       {error ? <p className="text-destructive text-sm">{error}</p> : null}
       {notice ? <p className="text-muted-foreground text-sm">{notice}</p> : null}

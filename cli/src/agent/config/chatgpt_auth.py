@@ -17,8 +17,12 @@ refreshes under a file lock when needed.
 from __future__ import annotations
 
 import base64
-import fcntl
 import hashlib
+
+try:
+    import fcntl
+except ImportError:  # Windows has no fcntl; the refresh lock uses msvcrt there.
+    fcntl = None  # type: ignore[assignment]
 import json
 import os
 import secrets
@@ -32,6 +36,7 @@ from typing import Any
 
 import httpx
 
+from . import codex_login
 from .constants import CONFIG_DIR, logger
 
 PROVIDER_KEY = "openai-chatgpt"
@@ -52,6 +57,10 @@ PENDING_TTL_S = 15 * 60
 
 CREDENTIALS_FILE = CONFIG_DIR / "chatgpt-auth.json"
 HOST_ID_FILE = CONFIG_DIR / "chatgpt-host-id"
+# Other ChatGPT plans signed in on this Mac. The active plan stays in CREDENTIALS_FILE.
+ACCOUNTS_DIR = CONFIG_DIR / "chatgpt-accounts"
+# email -> plan name learned from Codex login. No tokens.
+PLAN_FILE = CONFIG_DIR / "chatgpt-plans.json"
 
 _refresh_lock = threading.Lock()
 
@@ -234,18 +243,21 @@ def _take_pending(state: str) -> PendingLogin | None:
     return item
 
 
-def begin_login(*, redirect_uri: str) -> dict[str, str]:
+def begin_login(*, redirect_uri: str, fresh: bool = False) -> dict[str, str]:
     """Build the authorize URL for a fresh attempt. Returns ``{url, state}``.
 
     ``redirect_uri`` must be an ``http://127.0.0.1:<port>/auth/callback``
     loopback. The caller owns the listener on that port.
+
+    ``fresh`` starts a new registration so a second ChatGPT account can sign
+    in. The account already connected is kept.
     """
     parsed = urllib.parse.urlparse(redirect_uri)
     if parsed.scheme != "http" or parsed.hostname != "127.0.0.1" or parsed.path != CALLBACK_PATH:
         raise ChatGPTAuthError(
             f"redirect_uri must be http://127.0.0.1:<port>{CALLBACK_PATH}, got {redirect_uri}"
         )
-    existing = load_credentials()
+    existing = None if fresh else load_credentials()
     verifier, challenge = _pkce_pair()
     state = secrets.token_urlsafe(32)
     nonce = secrets.token_urlsafe(32)
@@ -444,12 +456,12 @@ def _persist_token_response(
         subject = str(claims.get("sub") or "")
         email = str(claims.get("email") or "") or None
         if previous and previous.subject and previous.subject != subject:
-            raise ChatGPTAuthError(
-                "Signed in as a different ChatGPT account. Disconnect first, then sign in again."
-            )
+            _archive_account(previous)
     elif not id_token and previous:
         id_token = previous.id_token
 
+    if subject:
+        _account_path(subject).unlink(missing_ok=True)
     creds = ChatGPTCredentials(
         email=email,
         subject=subject,
@@ -485,6 +497,24 @@ def refresh(creds: ChatGPTCredentials) -> ChatGPTCredentials:
     return _persist_token_response(payload, client_id=creds.client_id, nonce=None, previous=creds)
 
 
+def _lock_file(lock, *, exclusive: bool) -> None:
+    """Cross-process lock. ``fcntl`` on Unix, ``msvcrt`` on Windows."""
+    if fcntl is not None:
+        fcntl.flock(lock, fcntl.LOCK_EX if exclusive else fcntl.LOCK_UN)
+        return
+    import msvcrt
+
+    lock.seek(0)
+    if exclusive:
+        if lock.read(1) == "":
+            lock.write(" ")
+            lock.flush()
+        lock.seek(0)
+        msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+    else:
+        msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
+
+
 def access_token() -> str:
     """Return a valid bearer token, refreshing under a cross-process lock if needed."""
     creds = load_credentials()
@@ -497,7 +527,7 @@ def access_token() -> str:
     lock_path = CREDENTIALS_FILE.with_suffix(".lock")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     with _refresh_lock, open(lock_path, "w", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+        _lock_file(lock, exclusive=True)
         try:
             # Another process may have refreshed while we waited.
             latest = load_credentials() or creds
@@ -505,39 +535,197 @@ def access_token() -> str:
                 return latest.access_token
             return refresh(latest).access_token
         finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+            _lock_file(lock, exclusive=False)
 
 
 def revoke_and_clear() -> bool:
     """Revoke the refresh token at OpenAI (best effort) and delete the local file."""
     creds = load_credentials()
-    if creds and creds.refresh_token:
-        try:
-            cfg = httpx.get(OIDC_CONFIG_URL, timeout=15.0).json()
-            revoke_url = str(cfg.get("revocation_endpoint") or "")
-            if revoke_url:
-                httpx.post(
-                    revoke_url,
-                    data={
-                        "token": creds.refresh_token,
-                        "token_type_hint": "refresh_token",
-                        "client_id": creds.client_id,
-                    },
-                    timeout=15.0,
-                )
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("ChatGPT token revocation failed; clearing locally: %s", exc)
+    if creds:
+        _revoke(creds)
     return clear_credentials()
+
+
+def _account_path(subject: str) -> Path:
+    digest = hashlib.sha256(subject.encode()).hexdigest()[:20]
+    return ACCOUNTS_DIR / f"{digest}.json"
+
+
+def _read_account_file(path: Path) -> ChatGPTCredentials | None:
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    if not isinstance(raw, dict):
+        return None
+    creds = ChatGPTCredentials.from_dict(raw)
+    if not creds.access_token or not creds.subject:
+        return None
+    return creds
+
+
+def _archive_account(creds: ChatGPTCredentials) -> None:
+    if not creds.subject:
+        return
+    _write_private(_account_path(creds.subject), json.dumps(creds.to_dict(), indent=2) + "\n")
+
+
+def _plan_from_id_token(id_token: str | None) -> str | None:
+    """Read ``chatgpt_plan_type`` from the ID token. Missing on some sign-ins."""
+    if not id_token or id_token.count(".") < 2:
+        return None
+    payload = id_token.split(".", 2)[1]
+    pad = payload + "=" * (-len(payload) % 4)
+    try:
+        claims = json.loads(base64.urlsafe_b64decode(pad))
+    except (ValueError, json.JSONDecodeError):
+        return None
+    auth = claims.get("https://api.openai.com/auth") if isinstance(claims, dict) else None
+    if not isinstance(auth, dict):
+        return None
+    plan = auth.get("chatgpt_plan_type")
+    if not isinstance(plan, str) or not plan.strip():
+        return None
+    return plan.strip()
+
+
+def _public_account(creds: ChatGPTCredentials, *, active: bool) -> dict[str, Any]:
+    return {
+        "id": creds.subject,
+        "email": creds.email,
+        "active": active,
+        "plan_usage": creds.plan_usage_granted,
+        "plan": _plan_from_id_token(creds.id_token),
+    }
+
+
+def remember_plan(email: str, plan: str) -> None:
+    key = email.strip().lower()
+    label = plan.strip()
+    if not key or not label:
+        return
+    try:
+        current = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        current = {}
+    if not isinstance(current, dict):
+        current = {}
+    current[key] = label
+    _write_private(PLAN_FILE, json.dumps(current, indent=2) + "\n")
+
+
+def _saved_plans() -> dict[str, str]:
+    try:
+        current = json.loads(PLAN_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if not isinstance(current, dict):
+        return {}
+    return {str(key).lower(): str(value) for key, value in current.items() if value}
+
+
+def _apply_known_plans(accounts: list[dict[str, Any]]) -> None:
+    """Fill a missing plan from Codex or a plan we already learned."""
+    known = _saved_plans()
+    ident = codex_login.identity()
+    if ident and ident.get("email") and ident.get("plan"):
+        known.setdefault(ident["email"].lower(), ident["plan"])
+    for row in accounts:
+        if row.get("plan"):
+            continue
+        email = str(row.get("email") or "").strip().lower()
+        if email and email in known:
+            row["plan"] = known[email]
+
+
+def list_accounts() -> list[dict[str, Any]]:
+    """Every signed-in ChatGPT plan on this Mac. Tokens stay on disk."""
+    rows: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    active = load_credentials()
+    if active and active.subject:
+        rows.append(_public_account(active, active=True))
+        seen.add(active.subject)
+    if ACCOUNTS_DIR.is_dir():
+        for path in sorted(ACCOUNTS_DIR.glob("*.json")):
+            creds = _read_account_file(path)
+            if creds is None or creds.subject in seen:
+                continue
+            rows.append(_public_account(creds, active=False))
+            seen.add(creds.subject)
+    _apply_known_plans(rows)
+    return rows
+
+
+def activate_account(subject: str) -> None:
+    """Make this signed-in plan the one model calls use."""
+    target = subject.strip()
+    active = load_credentials()
+    if active and active.subject == target:
+        return
+    path = _account_path(target)
+    chosen = _read_account_file(path)
+    if chosen is None:
+        raise ChatGPTAuthError("That ChatGPT account is not signed in on this Mac.")
+    if active and active.subject:
+        _archive_account(active)
+    save_credentials(chosen)
+    path.unlink(missing_ok=True)
+
+
+def remove_account(subject: str) -> None:
+    """Sign one plan out. If it was the active plan, another saved plan takes over."""
+    target = subject.strip()
+    active = load_credentials()
+    if active and active.subject == target:
+        revoke_and_clear()
+        replacement = next((row for row in list_accounts() if row["id"] != target), None)
+        if replacement:
+            activate_account(str(replacement["id"]))
+        return
+    path = _account_path(target)
+    creds = _read_account_file(path)
+    if creds and creds.refresh_token:
+        _revoke(creds)
+    path.unlink(missing_ok=True)
+
+
+def _revoke(creds: ChatGPTCredentials) -> None:
+    if not creds.refresh_token:
+        return
+    try:
+        cfg = httpx.get(OIDC_CONFIG_URL, timeout=15.0).json()
+        revoke_url = str(cfg.get("revocation_endpoint") or "")
+        if revoke_url:
+            httpx.post(
+                revoke_url,
+                data={
+                    "token": creds.refresh_token,
+                    "token_type_hint": "refresh_token",
+                    "client_id": creds.client_id,
+                },
+                timeout=15.0,
+            )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("ChatGPT token revocation failed; clearing locally: %s", exc)
 
 
 def status() -> dict[str, Any]:
     """Non-secret summary for the UI."""
+    accounts = list_accounts()
     creds = load_credentials()
     if creds is None:
-        return {"connected": False, "email": None, "plan_usage": False, "expires_at": None}
+        return {
+            "connected": False,
+            "email": None,
+            "plan_usage": False,
+            "expires_at": None,
+            "accounts": accounts,
+        }
     return {
         "connected": creds.plan_usage_granted,
         "email": creds.email,
         "plan_usage": creds.plan_usage_granted,
         "expires_at": creds.expires_at,
+        "accounts": accounts,
     }

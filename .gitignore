@@ -31,6 +31,9 @@ htmlcov/
 exports/
 outputs/
 
+# Windows installer CPython. Built on the Windows machine, not committed.
+apps/local-web/src-tauri/runtime/
+
 # Swift
 apps/sandwalk-mac/.build/
 apps/sandwalk-mac/.swiftpm/

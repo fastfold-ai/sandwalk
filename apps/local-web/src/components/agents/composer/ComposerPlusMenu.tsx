@@ -414,10 +414,10 @@ export function ComposerPlusMenu({
           <button
             ref={triggerRef}
             type="button"
-            className="bg-foreground/10 text-foreground hover:bg-foreground/15 inline-flex size-7 shrink-0 items-center justify-center rounded-full"
+            className="bg-foreground/10 text-foreground hover:bg-foreground/15 inline-flex size-6 shrink-0 items-center justify-center rounded-full"
             aria-label="Add"
           >
-            <Plus className="size-3.5" />
+            <Plus className="size-3" />
           </button>
         </PopoverTrigger>
         <PopoverContent

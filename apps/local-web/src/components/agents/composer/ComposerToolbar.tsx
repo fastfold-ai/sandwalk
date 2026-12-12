@@ -251,7 +251,7 @@ export function ComposerToolbar({
             variant="ghost"
             size="icon"
             className={cn(
-              'size-7 shrink-0 rounded-full',
+              'text-muted-foreground size-6 shrink-0 rounded-full [&_svg]:size-3.5',
               voiceBusy && 'opacity-60',
               !voiceReady && 'opacity-40'
             )}
@@ -270,7 +270,7 @@ export function ComposerToolbar({
             }
             aria-disabled={!voiceReady}
           >
-            <Mic className="size-4" />
+            <Mic className="size-3.5" />
           </Button>
         ) : null}
         <Button
@@ -278,7 +278,8 @@ export function ComposerToolbar({
           size="icon"
           disabled={!showStopButton && sendDisabled}
           className={cn(
-            'size-7 rounded-full shadow-none',
+            'size-6 rounded-full shadow-none',
+            showStopButton ? '[&_svg]:size-2.5' : '[&_svg]:size-3.5',
             planMode
               ? planModeAccent.send
               : 'bg-foreground text-background hover:bg-foreground/90 [&_svg]:text-background'

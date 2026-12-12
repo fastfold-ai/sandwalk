@@ -57,7 +57,28 @@ export function GeneralViewAccountSection({
     return (
       <section className="space-y-3">
         <h3 className="text-base font-semibold">Account</h3>
-        <SettingsBlockSkeleton />
+        <div className="divide-border/60 border-border/60 divide-y border-y">
+          <div className="py-3" aria-busy="true">
+            <SettingsBlockSkeleton />
+          </div>
+          {onOpenSetupWizard ? (
+            <SettingsRow
+              label="Setup wizard"
+              description="Re-run onboarding for models, keys, and skills."
+            >
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-w-[8.5rem]"
+                onClick={onOpenSetupWizard}
+              >
+                <WandSparkles />
+                Run wizard
+              </Button>
+            </SettingsRow>
+          ) : null}
+        </div>
       </section>
     )
   }

@@ -511,6 +511,28 @@ export type ServicesReport = {
   checkedAt: string
 }
 
+export type ClaudeAccount = {
+  id: string
+  connected: boolean
+  email: string | null
+  plan: string | null
+  authMethod: string | null
+}
+
+export type PlanLoginProgress = {
+  phase: 'idle' | 'installing' | 'waiting' | 'error' | string
+  detail: string | null
+  /** Device-code sign-in: the code to confirm and the page that asks for it. */
+  code?: string | null
+  url?: string | null
+}
+
+export type ClaudeAccountsResponse = {
+  installed: boolean
+  accounts: ClaudeAccount[]
+  login?: PlanLoginProgress
+}
+
 export class LocalAgentClient
   implements
     AgentClient,
@@ -644,9 +666,41 @@ export class LocalAgentClient
   }
 
   /** Begin the browser sign-in. Open ``url`` externally, then poll status. */
-  startChatGPTLogin(signal?: AbortSignal): Promise<ChatGPTAuthStart> {
-    return this.request<ChatGPTAuthStart>('/auth/chatgpt/start', {
+  startChatGPTLogin(options?: {
+    fresh?: boolean
+    codex?: boolean
+    signal?: AbortSignal
+  }): Promise<ChatGPTAuthStart> {
+    const params = new URLSearchParams()
+    if (options?.fresh) params.set('fresh', 'true')
+    if (options?.codex) params.set('codex', 'true')
+    const query = params.toString() ? `?${params.toString()}` : ''
+    return this.request<ChatGPTAuthStart>(`/auth/chatgpt/start${query}`, {
       method: 'POST',
+      signal: options?.signal
+    })
+  }
+
+  activateChatGPTAccount(
+    accountId: string,
+    signal?: AbortSignal
+  ): Promise<ChatGPTAuthStatus> {
+    return this.request<ChatGPTAuthStatus>('/auth/chatgpt/activate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId }),
+      signal
+    })
+  }
+
+  removeChatGPTAccount(
+    accountId: string,
+    signal?: AbortSignal
+  ): Promise<ChatGPTAuthStatus> {
+    return this.request<ChatGPTAuthStatus>('/auth/chatgpt/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId }),
       signal
     })
   }
@@ -655,6 +709,152 @@ export class LocalAgentClient
   logoutChatGPT(signal?: AbortSignal): Promise<ChatGPTAuthStatus> {
     return this.request<ChatGPTAuthStatus>('/auth/chatgpt/logout', {
       method: 'POST',
+      signal
+    })
+  }
+
+  // --- Claude plan, through the official Claude Code sign-in --------------
+
+  listClaudeAccounts(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/claude/accounts', { signal })
+  }
+
+  /** Opens Anthropic's own browser sign-in. Poll ``listClaudeAccounts`` after. */
+  startClaudeLogin(
+    accountId?: string,
+    signal?: AbortSignal
+  ): Promise<{ accountId: string; started: boolean; phase?: string }> {
+    return this.request('/auth/claude/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId: accountId ?? 'default' }),
+      signal
+    })
+  }
+
+  listCursorAccounts(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/cursor/accounts', { signal })
+  }
+
+  /** Installs the Cursor CLI when needed, then opens Cursor's own sign-in. */
+  startCursorLogin(signal?: AbortSignal): Promise<{ accountId: string; started: boolean; phase?: string }> {
+    return this.request('/auth/cursor/login', {
+      method: 'POST',
+      signal
+    })
+  }
+
+  cancelCursorLogin(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/cursor/cancel', {
+      method: 'POST',
+      signal
+    })
+  }
+
+  // --- Grok plan, through xAI's official Grok CLI ------------------------
+
+  openCodeStatus(signal?: AbortSignal): Promise<{ connected: boolean; available?: boolean }> {
+    return this.request('/auth/opencode/status', { signal })
+  }
+
+  /** Copies the OpenCode CLI key into Sandwalk. The key is not returned. */
+  connectOpenCode(signal?: AbortSignal): Promise<{ connected: boolean; imported: boolean }> {
+    return this.request('/auth/opencode/connect', { method: 'POST', signal })
+  }
+
+  /** Free models through the OpenCode CLI. The paid API key is separate. */
+  listOpenCodePlan(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/opencode/plan', { signal })
+  }
+
+  startOpenCodePlanLogin(
+    body?: { force?: boolean },
+    signal?: AbortSignal
+  ): Promise<{ accountId: string; started: boolean; phase?: string; url?: string }> {
+    return this.request('/auth/opencode/plan/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? {}),
+      signal
+    })
+  }
+
+  cancelOpenCodePlanLogin(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/opencode/plan/cancel', {
+      method: 'POST',
+      signal
+    })
+  }
+
+  listGoogleAccounts(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/google/accounts', { signal })
+  }
+
+  /** Installs the Google CLI when needed, then opens Google's own sign-in. */
+  startGoogleLogin(
+    body?: { mode?: 'personal' | 'enterprise'; project?: string; location?: string },
+    signal?: AbortSignal
+  ): Promise<{ accountId: string; started: boolean; phase?: string }> {
+    return this.request('/auth/google/login', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body ?? { mode: 'personal' }),
+      signal
+    })
+  }
+
+  cancelGoogleLogin(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/google/cancel', { method: 'POST', signal })
+  }
+
+  logoutGoogle(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/google/logout', { method: 'POST', signal })
+  }
+
+  listGrokAccounts(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/grok/accounts', { signal })
+  }
+
+  /** Installs the Grok CLI when needed, then starts xAI's device-code sign-in. */
+  startGrokLogin(signal?: AbortSignal): Promise<{ accountId: string; started: boolean; phase?: string }> {
+    return this.request('/auth/grok/login', { method: 'POST', signal })
+  }
+
+  cancelGrokLogin(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/grok/cancel', { method: 'POST', signal })
+  }
+
+  logoutGrok(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/grok/logout', { method: 'POST', signal })
+  }
+
+  cancelClaudeLogin(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/claude/cancel', {
+      method: 'POST',
+      signal
+    })
+  }
+
+  cancelChatGPTLogin(state?: string, signal?: AbortSignal): Promise<ChatGPTAuthStatus> {
+    const query = state ? `?state=${encodeURIComponent(state)}` : ''
+    return this.request<ChatGPTAuthStatus>(`/auth/chatgpt/cancel${query}`, {
+      method: 'POST',
+      signal
+    })
+  }
+
+  logoutCursor(signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/cursor/logout', {
+      method: 'POST',
+      signal
+    })
+  }
+
+  logoutClaude(accountId: string, signal?: AbortSignal): Promise<ClaudeAccountsResponse> {
+    return this.request<ClaudeAccountsResponse>('/auth/claude/logout', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accountId }),
       signal
     })
   }

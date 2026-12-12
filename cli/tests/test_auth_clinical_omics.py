@@ -33,6 +33,11 @@ _LOOPBACK = "http://127.0.0.1:4321/auth/callback"
 def _isolated_chatgpt(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(ca, "CREDENTIALS_FILE", tmp_path / "chatgpt-auth.json")
     monkeypatch.setattr(ca, "HOST_ID_FILE", tmp_path / "chatgpt-host-id")
+    monkeypatch.setattr(ca, "ACCOUNTS_DIR", tmp_path / "chatgpt-accounts")
+    monkeypatch.setattr(ca, "PLAN_FILE", tmp_path / "chatgpt-plans.json")
+    from agent.config import codex_login
+
+    monkeypatch.setattr(codex_login, "AUTH_FILE", tmp_path / "no-codex-auth.json")
     ca._pending.clear()
     saved_cache = dict(ca._jwks_cache)
     ca._jwks_cache["client"] = None
@@ -114,6 +119,7 @@ def test_load_credentials_rejects_unreadable_or_incomplete(tmp_path: Path, monke
         "email": None,
         "plan_usage": False,
         "expires_at": None,
+        "accounts": [],
     }
 
     ca.CREDENTIALS_FILE.write_text("{", encoding="utf-8")
@@ -454,14 +460,16 @@ def test_persist_token_response_identity_edges(monkeypatch):
     def _other_account(id_token, *, client_id, nonce):
         return {"sub": "someone-else", "email": "x@example.com"}
 
+    # A second account becomes the active one. The first is kept, not rejected.
     monkeypatch.setattr(ca, "_validate_id_token", _other_account)
-    with pytest.raises(ca.ChatGPTAuthError, match="different ChatGPT account"):
-        ca._persist_token_response(
-            {"access_token": "a3", "id_token": "idt", "scope": ca.SCOPES},
-            client_id="cid",
-            nonce="n",
-            previous=_creds(subject="sub-1"),
-        )
+    other = ca._persist_token_response(
+        {"access_token": "a3", "id_token": "idt", "scope": ca.SCOPES},
+        client_id="cid",
+        nonce="n",
+        previous=_creds(subject="sub-1"),
+    )
+    assert other.subject == "someone-else"
+    assert other.email == "x@example.com"
 
 
 def test_refresh_keeps_identity_and_requires_refresh_token(monkeypatch):

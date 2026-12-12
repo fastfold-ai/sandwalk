@@ -12,8 +12,18 @@ import {
   rankComposerModelOptions,
   resolveComposerModelOption,
   scoreComposerModelSearch,
+  subscriptionProviderLabel,
   toComposerModelOptions
 } from './composer-models'
+
+describe('subscriptionProviderLabel', () => {
+  it('names the signed-in plan instead of a generic plan', () => {
+    expect(subscriptionProviderLabel('claude-plan', 'pro')).toBe('Claude Pro')
+    expect(subscriptionProviderLabel('openai-chatgpt', 'plus')).toBe('ChatGPT Plus')
+    expect(subscriptionProviderLabel('claude-plan', null)).toBeNull()
+    expect(subscriptionProviderLabel('anthropic', 'pro')).toBeNull()
+  })
+})
 
 describe('modelOptionBadge', () => {
   it('labels local profile models by backend', () => {

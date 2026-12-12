@@ -16,7 +16,7 @@ const EMPTY: ChatGPTAuthStatus = {
   expiresAt: null
 }
 
-export type ChatGPTAuthPhase = 'idle' | 'loading' | 'waiting' | 'disconnecting'
+export type ChatGPTAuthPhase = 'idle' | 'loading' | 'installing' | 'waiting' | 'disconnecting'
 
 /**
  * Drives Sign in with ChatGPT end to end: start → system browser → poll until
@@ -30,6 +30,8 @@ export function useChatGPTAuth(
   const [phase, setPhase] = useState<ChatGPTAuthPhase>('loading')
   const [error, setError] = useState<string | null>(null)
   const pollRef = useRef<number | null>(null)
+  const stateRef = useRef<string | null>(null)
+  const cancelRef = useRef(false)
   const onConnectedRef = useRef(options?.onConnected)
   onConnectedRef.current = options?.onConnected
 
@@ -61,14 +63,24 @@ export function useChatGPTAuth(
     }
   }, [refresh, stopPolling])
 
-  const signIn = useCallback(async () => {
+  const signIn = useCallback(async (fresh = false) => {
     setError(null)
-    setPhase('waiting')
+    cancelRef.current = false
+    setPhase('installing')
     let state: string
+    let openedApi = false
     try {
-      const started = await client.startChatGPTLogin()
+      const started = await client.startChatGPTLogin({ fresh, codex: true })
       state = started.state
-      await openInSystemBrowser(started.url)
+      stateRef.current = state
+      if (cancelRef.current) {
+        await client.cancelChatGPTLogin(state)
+        setPhase('idle')
+        return
+      }
+      setPhase(started.phase === 'installing' ? 'installing' : 'waiting')
+      openedApi = Boolean(started.url)
+      if (started.url) await openInSystemBrowser(started.url)
     } catch (err) {
       setPhase('idle')
       setError(err instanceof Error ? err.message : 'Could not start ChatGPT sign-in.')
@@ -79,7 +91,23 @@ export function useChatGPTAuth(
     const tick = async () => {
       try {
         const next = await client.getChatGPTAuthStatus({ state })
-        if (next.connected) {
+        if (next.loginPhase === 'installing' || next.loginPhase === 'waiting') {
+          setPhase(next.loginPhase)
+        }
+        if (next.loginPhase === 'error' && next.loginDetail) {
+          stopPolling()
+          setPhase('idle')
+          setError(next.loginDetail)
+          return
+        }
+        if (next.continueUrl && !openedApi) {
+          openedApi = true
+          setPhase('waiting')
+          if (next.continueState) state = next.continueState
+          await openInSystemBrowser(next.continueUrl)
+        }
+        const finished = fresh ? !next.pending && next.connected : next.connected
+        if (finished) {
           stopPolling()
           setStatus(next)
           setPhase('idle')
@@ -105,9 +133,11 @@ export function useChatGPTAuth(
   }, [client, stopPolling])
 
   const cancel = useCallback(() => {
+    cancelRef.current = true
     stopPolling()
     setPhase('idle')
-  }, [stopPolling])
+    void client.cancelChatGPTLogin(stateRef.current || undefined).catch(() => {})
+  }, [client, stopPolling])
 
   const disconnect = useCallback(async () => {
     setError(null)

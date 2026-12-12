@@ -22,6 +22,11 @@ from agent.config import chatgpt_auth as ca
 def _isolated_files(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(ca, "CREDENTIALS_FILE", tmp_path / "chatgpt-auth.json")
     monkeypatch.setattr(ca, "HOST_ID_FILE", tmp_path / "chatgpt-host-id")
+    monkeypatch.setattr(ca, "ACCOUNTS_DIR", tmp_path / "chatgpt-accounts")
+    monkeypatch.setattr(ca, "PLAN_FILE", tmp_path / "chatgpt-plans.json")
+    from agent.config import codex_login
+
+    monkeypatch.setattr(codex_login, "AUTH_FILE", tmp_path / "no-codex-auth.json")
     # Each test starts with no pending attempts.
     ca._pending.clear()
     yield
@@ -45,6 +50,17 @@ def _creds(**overrides) -> ca.ChatGPTCredentials:
 
 
 # --- host id + file --------------------------------------------------------
+
+
+def test_plan_type_is_read_from_the_id_token():
+    import base64
+    import json
+
+    payload = base64.urlsafe_b64encode(
+        json.dumps({"https://api.openai.com/auth": {"chatgpt_plan_type": "plus"}}).encode()
+    ).decode().rstrip("=")
+    assert ca._plan_from_id_token(f"header.{payload}.sig") == "plus"
+    assert ca._plan_from_id_token(None) is None
 
 
 def test_host_id_is_stable_urn_uuid_and_private():
@@ -81,12 +97,19 @@ def test_status_never_leaks_tokens():
     assert "access_token" not in summary
     assert "refresh_token" not in summary
     assert "id_token" not in summary
-    assert summary == {
-        "connected": True,
-        "email": "user@example.com",
-        "plan_usage": True,
-        "expires_at": pytest.approx(ca.load_credentials().expires_at),
-    }
+    assert summary["connected"] is True
+    assert summary["email"] == "user@example.com"
+    assert summary["plan_usage"] is True
+    assert summary["expires_at"] == pytest.approx(ca.load_credentials().expires_at)
+    assert summary["accounts"] == [
+        {
+            "id": "sub-1",
+            "email": "user@example.com",
+            "active": True,
+            "plan_usage": True,
+            "plan": None,
+        }
+    ]
 
 
 # --- begin_login -----------------------------------------------------------
@@ -205,17 +228,25 @@ def test_complete_login_rejects_missing_plan_scope(monkeypatch):
     assert ca.load_credentials() is None
 
 
-def test_complete_login_reauth_rejects_different_client_or_account(monkeypatch):
+def test_complete_login_reauth_rejects_a_different_client(monkeypatch):
     ca.save_credentials(_creds())
     started = ca.begin_login(redirect_uri="http://127.0.0.1:4321/auth/callback")
     with pytest.raises(ca.ChatGPTAuthError, match="different client id"):
         ca.complete_login(code="c", state=started["state"], callback_client_id="oaiapp_other")
 
-    started = ca.begin_login(redirect_uri="http://127.0.0.1:4321/auth/callback")
+
+def test_complete_login_keeps_the_previous_account(monkeypatch):
+    ca.save_credentials(_creds())
+    started = ca.begin_login(redirect_uri="http://127.0.0.1:4321/auth/callback", fresh=True)
     _stub_token(monkeypatch, {"access_token": "x", "id_token": "i", "scope": ca.SCOPES})
-    _stub_id_token(monkeypatch, sub="someone-else")
-    with pytest.raises(ca.ChatGPTAuthError, match="different ChatGPT account"):
-        ca.complete_login(code="c", state=started["state"], callback_client_id=None)
+    _stub_id_token(monkeypatch, sub="someone-else", email="other@example.com")
+    creds = ca.complete_login(code="c", state=started["state"], callback_client_id="oaiapp_other")
+    assert creds.email == "other@example.com"
+    assert ca.load_credentials().subject == "someone-else"
+    emails = {row["email"]: row["active"] for row in ca.list_accounts()}
+    assert emails == {"user@example.com": False, "other@example.com": True}
+    ca.activate_account("sub-1")
+    assert ca.load_credentials().email == "user@example.com"
 
 
 # --- access_token / refresh ------------------------------------------------

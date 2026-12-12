@@ -350,7 +350,10 @@ def test_shared_model_ids_can_exist_under_multiple_providers(
     kimi_rows = [item for item in listed.data if item.id == "kimi-k3"]
     providers = {item.provider for item in kimi_rows}
     assert {"moonshot", "opencode"} <= providers
-    assert all(item.enabled for item in kimi_rows)
+    # Only the providers given a key here. A plan row stays off until sign-in.
+    assert all(
+        item.enabled for item in kimi_rows if item.provider in {"moonshot", "opencode"}
+    )
 
     glm_rows = [item for item in listed.data if item.id == "glm-5.2"]
     assert {"qwen", "opencode"} <= {item.provider for item in glm_rows}

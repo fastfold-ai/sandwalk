@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.22] - 2026-12-11
+
+### Added
+
+- Sign in with ChatGPT, Claude, Cursor, Grok, and Google plans from Models and onboarding.
+- OpenCode Free uses the keyless OpenCode app, separate from the OpenCode Zen API key.
+- Fastfold is a built-in MCP with its icon.
+
+### Fixed
+
+- Plan models show up in the picker after sign-in.
+- An expired OpenCode Zen key is labeled Key expired instead of Connected.
+
 ## [0.1.21] - 2026-12-11
 
 ### Fixed

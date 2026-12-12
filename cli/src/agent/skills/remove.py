@@ -97,6 +97,7 @@ def set_skill_enabled(
     else:
         disabled |= aliases
     _set_disabled_skill_names(disabled)
+    _publish_skill_links()
     return {
         "ok": True,
         "summary": f"{'Enabled' if enabled else 'Disabled'} skill '{display_name}'.",
@@ -177,6 +178,7 @@ def remove_all_skills(*, project_root: Path | None = None) -> dict:
 
     removed = sorted(set(removed))
     _clear_skill_enabled_state(set(removed))
+    _publish_skill_links()
     return {"ok": True, "removed": removed, "summary": f"Removed {len(removed)} skill(s)."}
 
 
@@ -204,4 +206,14 @@ def remove_skill(name: str, *, dest: Path | None = None) -> dict:
         del manifest["skills"][resolved_name]
         _skills._write_manifest(dest, manifest)
     _clear_skill_enabled_state({resolved_name, name})
+    _publish_skill_links()
     return {"ok": True, "summary": f"Removed skill '{name}'."}
+
+
+def _publish_skill_links() -> None:
+    try:
+        from agent.skills.cli_sync import sync_plan_cli_skills
+
+        sync_plan_cli_skills()
+    except OSError:
+        return

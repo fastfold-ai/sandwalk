@@ -120,6 +120,15 @@ def _classify_http_result(
             status_code=code,
         )
     if code in (401, 403):
+        if "api_key_expired" in body_lower or "has expired" in body_lower:
+            return ModelsProbeResult(
+                ok=False,
+                message=(
+                    "This API key has expired. Create a new key in the provider "
+                    "console and replace it. Signing in again does not renew it."
+                ),
+                status_code=code,
+            )
         detail = f" ({snippet})" if snippet else ""
         return ModelsProbeResult(
             ok=False,
@@ -372,7 +381,18 @@ def supports_llm_key_probe(provider_key: str) -> bool:
     from agent.config import OPENAI_COMPATIBLE_PROVIDERS
 
     return (
-        provider_key in ("anthropic", "openai", "openai-chatgpt", "bedrock")
+        provider_key
+        in (
+            "anthropic",
+            "openai",
+            "openai-chatgpt",
+            "claude-plan",
+            "cursor-plan",
+            "grok-plan",
+            "google-plan",
+            "opencode-plan",
+            "bedrock",
+        )
         or provider_key in OPENAI_COMPATIBLE_PROVIDERS
     )
 
@@ -453,6 +473,40 @@ def probe_llm_api_key(
         return probe_bedrock_iam(label=name)
     if provider_key == "openai-chatgpt":
         return probe_chatgpt_plan(label=label or "ChatGPT plan", timeout=max(timeout, 30.0))
+    if provider_key == "claude-plan":
+        from agent.claude_subscription import list_accounts
+
+        connected = any(
+            account.get("connected") and account.get("email")
+            for account in list_accounts().get("accounts") or []
+        )
+        if connected:
+            return ModelsProbeResult(ok=True, message="Claude plan is connected.")
+        return ModelsProbeResult(ok=False, message="Sign in with Claude to use this plan.")
+    if provider_key == "cursor-plan":
+        from agent.cursor_subscription import is_connected as cursor_connected
+
+        if cursor_connected():
+            return ModelsProbeResult(ok=True, message="Cursor plan is connected.")
+        return ModelsProbeResult(ok=False, message="Sign in with Cursor to use this plan.")
+    if provider_key == "grok-plan":
+        from agent.grok_subscription import is_connected as grok_connected
+
+        if grok_connected():
+            return ModelsProbeResult(ok=True, message="Grok plan is connected.")
+        return ModelsProbeResult(ok=False, message="Sign in with Grok to use this plan.")
+    if provider_key == "opencode-plan":
+        from agent.opencode_plan import is_connected as opencode_plan_connected
+
+        if opencode_plan_connected():
+            return ModelsProbeResult(ok=True, message="OpenCode free models are connected.")
+        return ModelsProbeResult(ok=False, message="Sign in with OpenCode to use free models.")
+    if provider_key == "google-plan":
+        from agent.google_subscription import is_connected as google_connected
+
+        if google_connected():
+            return ModelsProbeResult(ok=True, message="Google plan is connected.")
+        return ModelsProbeResult(ok=False, message="Sign in with Google to use this plan.")
     if not key:
         return ModelsProbeResult(
             ok=False,

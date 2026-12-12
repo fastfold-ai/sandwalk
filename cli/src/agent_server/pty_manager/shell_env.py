@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
 import struct
-import termios
 from pathlib import Path
 
 # Match terminal tab accent (Tailwind emerald-500 / #10B981); gray cwd basename.
@@ -141,5 +139,8 @@ def terminal_dot_dir() -> Path:
 
 
 def set_winsize(fd: int, rows: int, cols: int) -> None:
+    import fcntl
+    import termios
+
     packed = struct.pack("HHHH", max(1, rows), max(1, cols), 0, 0)
     fcntl.ioctl(fd, termios.TIOCSWINSZ, packed)

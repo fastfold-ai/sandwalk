@@ -1,7 +1,7 @@
 import type { IntegrationSummary } from '@sandwalk/agent-ui-core'
 import { useState } from 'react'
 
-export type CloudKeyStatus = 'connected' | 'unreachable' | 'not_set_up'
+export type CloudKeyStatus = 'connected' | 'unreachable' | 'expired' | 'not_set_up'
 
 type ModelsViewApiKeysInput = {
   load: (discover?: boolean) => Promise<void>
@@ -17,6 +17,11 @@ type ModelsViewApiKeysInput = {
 }
 
 /** Auth failures mean the saved secret is bad — drop it so the card is Not set up. */
+function isExpiredKeyMessage(message: string) {
+  const text = message.toLowerCase()
+  return text.includes('api_key_expired') || text.includes('has expired')
+}
+
 function isInvalidKeyMessage(message: string) {
   const text = message.toLowerCase()
   return (
@@ -66,6 +71,11 @@ export function useModelsViewApiKeys({
   ) => {
     if (result.ok) {
       setStatusByKey(prev => ({ ...prev, [key]: 'connected' }))
+      return result
+    }
+    // Keep the saved key visible so the card can say it expired.
+    if (isExpiredKeyMessage(result.message)) {
+      setStatusByKey(prev => ({ ...prev, [key]: 'expired' }))
       return result
     }
     // Qwen auth failures are often wrong endpoint/plan — never wipe the key.

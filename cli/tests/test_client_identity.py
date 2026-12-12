@@ -8,6 +8,12 @@ def test_cli_is_the_default(monkeypatch):
     assert "(CLI;" in sandwalk_user_agent()
 
 
+def test_windows_client(monkeypatch):
+    monkeypatch.setenv("SANDWALK_CLIENT", "windows")
+    assert sandwalk_client_label() == "Windows"
+    assert "(Windows;" in sandwalk_user_agent()
+
+
 def test_explicit_client_wins(monkeypatch):
     monkeypatch.setenv("SANDWALK_CLIENT", "ubuntu")
     monkeypatch.setenv("SANDWALK_SUPERVISED", "menubar")

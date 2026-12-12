@@ -11,11 +11,12 @@ _LABELS = {
     "cli": "CLI",
     "mac": "Mac",
     "ubuntu": "Ubuntu",
+    "windows": "Windows",
 }
 
 
 def sandwalk_client_label() -> str:
-    """CLI, Mac, or Ubuntu.
+    """CLI, Mac, Ubuntu, or Windows.
 
     The desktop launchers set ``SANDWALK_CLIENT``. A supervised serve process
     without that variable is the Mac app on Darwin and the Ubuntu app on Linux.

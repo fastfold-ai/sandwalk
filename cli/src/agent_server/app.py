@@ -404,6 +404,9 @@ def create_app(
             r"|(tauri://localhost)"
         ),
         allow_credentials=True,
+        # WebView2 treats tauri.localhost → 127.0.0.1 as a private-network
+        # request and fails the preflight unless this is set.
+        allow_private_network=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=[
             "authorization",

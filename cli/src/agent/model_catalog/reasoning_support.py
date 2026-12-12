@@ -49,8 +49,17 @@ def model_supports_reasoning_effort(
         # OpenCode may host Claude behind anthropic Messages — treat as Anthropic.
         if provider_norm == "opencode" and value.startswith("claude-"):
             return anthropic_model_supports_effort(value)
-    if provider_norm == "anthropic":
+    if provider_norm in {"anthropic", "claude-plan"}:
         return anthropic_model_supports_effort(value)
+    # Cursor plan: effort is part of the Cursor model id. Auto and Composer have none.
+    if provider_norm == "cursor-plan":
+        return value != "auto" and not value.startswith("composer-")
+    # Google plan: the Antigravity CLI takes ``--effort`` for Gemini 3+ / 4+.
+    if provider_norm == "google-plan":
+        return google_model_supports_thinking_level(value)
+    # Grok plan: the Grok CLI takes ``--reasoning-effort`` for Grok 4.x.
+    if provider_norm == "grok-plan":
+        return value.startswith("grok-4")
     # Gemini 3+ via native GenAI ``thinking_level``.
     if provider_norm == "google":
         return google_model_supports_thinking_level(value)
@@ -226,7 +235,28 @@ def model_supports_reasoning_fast(
     prov = str(provider or "").strip().lower()
     if prov in {"openrouter", "meta"} and openrouter_model_reasoning_mandatory(model_id):
         return False
+    if prov == "google-plan":
+        return False
+    if prov == "grok-plan":
+        # Fast ids on the Grok CLI are not confirmed yet.
+        return False
+    if prov == "cursor-plan":
+        return str(model_id or "").strip().lower() in CURSOR_PLAN_FAST_MODELS
     return True
+
+
+# Cursor plan models that have a ``-fast`` id on Cursor.
+CURSOR_PLAN_FAST_MODELS = frozenset(
+    {
+        "claude-fable-5-2",
+        "claude-opus-5-5",
+        "gpt-6.3-astra",
+        "gpt-6.2-sol",
+        "gpt-5.6-sol",
+        "gpt-5.3-codex",
+        "grok-4.7",
+    }
+)
 
 
 def openrouter_model_omits_temperature(model_id: str | None) -> bool:
@@ -283,6 +313,17 @@ def anthropic_model_supports_effort(model_id: str | None) -> bool:
     if re.search(r"(?:^|[^0-9])opus-4-[5678](?:$|[^0-9])", value):
         return True
     return False
+
+
+def anthropic_model_supports_fast_mode(model_id: str | None) -> bool:
+    """Claude models that accept ``speed: "fast"`` on the Claude API.
+
+    Fast mode runs the same model at a higher output speed for a higher
+    per-token price. Opus 5 has it only as a research preview behind a beta
+    header, so it stays out.
+    """
+    value = str(model_id or "").strip().lower()
+    return value.startswith(("claude-fable-5-2", "claude-mythos-5-2", "claude-opus-5-5"))
 
 
 def anthropic_model_omits_temperature(model_id: str | None) -> bool:

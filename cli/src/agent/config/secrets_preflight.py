@@ -67,6 +67,59 @@ class SecretsPreflightMixin:
         if provider == "bedrock":
             return None
 
+        if provider == "claude-plan":
+            from agent.claude_subscription import list_accounts
+
+            if any(
+                account.get("connected") and account.get("email")
+                for account in list_accounts().get("accounts") or []
+            ):
+                return None
+            return (
+                "Not signed in with Claude. Open Dashboard → Models and choose "
+                "Sign in with Claude."
+            )
+
+        if provider == "cursor-plan":
+            from agent.cursor_subscription import is_connected as cursor_connected
+
+            if cursor_connected():
+                return None
+            return (
+                "Not signed in with Cursor. Open Dashboard → Models and choose "
+                "Sign in with Cursor."
+            )
+
+        if provider == "opencode-plan":
+            from agent.opencode_plan import is_connected as opencode_plan_connected
+
+            if opencode_plan_connected():
+                return None
+            return (
+                "Not signed in with OpenCode. Open Dashboard → Models and choose "
+                "Sign in with OpenCode."
+            )
+
+        if provider == "google-plan":
+            from agent.google_subscription import is_connected as google_connected
+
+            if google_connected():
+                return None
+            return (
+                "Not signed in with Google. Open Dashboard → Models and choose "
+                "Sign in with Google."
+            )
+
+        if provider == "grok-plan":
+            from agent.grok_subscription import is_connected as grok_connected
+
+            if grok_connected():
+                return None
+            return (
+                "Not signed in with Grok. Open Dashboard → Models and choose "
+                "Sign in with Grok."
+            )
+
         if provider == "openai-chatgpt":
             from .chatgpt_auth import is_connected
 

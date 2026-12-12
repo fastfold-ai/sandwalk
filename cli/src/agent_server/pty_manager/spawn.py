@@ -2,9 +2,7 @@
 
 from __future__ import annotations
 
-import fcntl
 import os
-import termios
 from pathlib import Path
 
 from agent_server.pty_manager.shell_env import (
@@ -23,6 +21,8 @@ def spawn_pty(*, cwd: str, cols: int, rows: int) -> tuple[int, int, Path]:
     workspace = Path(cwd).expanduser().resolve()
     workspace.mkdir(parents=True, exist_ok=True)
 
+    import fcntl
+
     master_fd, slave_fd = os.openpty()
     set_winsize(master_fd, rows, cols)
 
@@ -38,6 +38,9 @@ def spawn_pty(*, cwd: str, cols: int, rows: int) -> tuple[int, int, Path]:
 
 def _exec_shell_child(master_fd: int, slave_fd: int, workspace: Path) -> None:
     try:
+        import fcntl
+        import termios
+
         os.close(master_fd)
         os.setsid()
         fcntl.ioctl(slave_fd, termios.TIOCSCTTY, 0)

@@ -69,6 +69,36 @@ def build_chat_model(config, *, streaming: bool = True):
         from agent.deepagents_runtime.chat_model_chatgpt import build_chatgpt_chat_model
 
         return build_chatgpt_chat_model(config, temperature=temperature)
+    if provider == "claude-plan":
+        from agent.deepagents_runtime.chat_model_claude_plan import (
+            build_claude_plan_chat_model,
+        )
+
+        return build_claude_plan_chat_model(config, temperature=temperature)
+    if provider == "cursor-plan":
+        from agent.deepagents_runtime.chat_model_cursor_plan import (
+            build_cursor_plan_chat_model,
+        )
+
+        return build_cursor_plan_chat_model(config, temperature=temperature)
+    if provider == "grok-plan":
+        from agent.deepagents_runtime.chat_model_grok_plan import (
+            build_grok_plan_chat_model,
+        )
+
+        return build_grok_plan_chat_model(config, temperature=temperature)
+    if provider == "opencode-plan":
+        from agent.deepagents_runtime.chat_model_opencode_plan import (
+            build_opencode_plan_chat_model,
+        )
+
+        return build_opencode_plan_chat_model(config, temperature=temperature)
+    if provider == "google-plan":
+        from agent.deepagents_runtime.chat_model_google_plan import (
+            build_google_plan_chat_model,
+        )
+
+        return build_google_plan_chat_model(config, temperature=temperature)
     if provider == "google":
         return build_google_chat_model(config, temperature=temperature)
     if provider == "moonshot":

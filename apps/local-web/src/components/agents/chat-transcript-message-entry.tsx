@@ -17,8 +17,8 @@ import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 
 import { ConnectorMessageCard } from '@/components/agents/ConnectorMessageCard'
 import { MarkdownContent } from '@/components/agents/MarkdownContent'
 import { ResponseImages } from '@/components/agents/message-file-preview'
-import { type TranscriptEntry } from '@/components/agents/transcript'
 import { type TranscriptTool } from '@/components/agents/ToolCard'
+import { type TranscriptEntry } from '@/components/agents/transcript'
 import { UserMessageContent } from '@/components/agents/UserMessageContent'
 import {
   Popover,

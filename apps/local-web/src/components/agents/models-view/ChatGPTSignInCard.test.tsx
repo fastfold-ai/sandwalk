@@ -25,14 +25,14 @@ describe('ChatGPTSignInCard', () => {
   afterEach(() => cleanup())
 
   it('shows a quiet Checking… state before the first status resolves', () => {
-    render(<ChatGPTSignInCard client={client(true)} />)
+    render(<ChatGPTSignInCard client={client(true)} layout="card" />)
     // Synchronously, before the fetch settles, there must be no sign-in CTA.
     expect(screen.queryByRole('button', { name: /continue with chatgpt/i })).toBeNull()
     expect(screen.getByText(/checking/i)).toBeTruthy()
   })
 
   it('offers Continue with ChatGPT when disconnected', async () => {
-    render(<ChatGPTSignInCard client={client(false)} />)
+    render(<ChatGPTSignInCard client={client(false)} layout="card" />)
     const button = (await screen.findByRole('button', {
       name: /continue with chatgpt/i
     })) as HTMLButtonElement
@@ -42,7 +42,7 @@ describe('ChatGPTSignInCard', () => {
   })
 
   it('shows the account and a Disconnect button when connected', async () => {
-    render(<ChatGPTSignInCard client={client(true)} />)
+    render(<ChatGPTSignInCard client={client(true)} layout="card" />)
     await waitFor(() => expect(screen.getByText('Connected')).toBeTruthy())
     expect(screen.getByText('user@example.com')).toBeTruthy()
     const disconnect = screen.getByRole('button', {

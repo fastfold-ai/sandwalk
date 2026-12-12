@@ -45,6 +45,11 @@ export function formatPickerContextBadge(
 
 const CLOUD_PROVIDER_LABELS: Record<string, string> = {
   anthropic: 'Anthropic',
+  'claude-plan': 'Claude plan',
+  'cursor-plan': 'Cursor plan',
+  'grok-plan': 'Grok plan',
+  'google-plan': 'Google plan',
+  'opencode-plan': 'OpenCode Free',
   openai: 'OpenAI',
   'openai-chatgpt': 'ChatGPT plan',
   google: 'Gemini',
@@ -63,6 +68,62 @@ const CLOUD_PROVIDER_LABELS: Record<string, string> = {
   fireworks: 'Fireworks',
   meta: 'Meta (Muse)',
   bedrock: 'Bedrock'
+}
+
+const SUBSCRIPTION_PLAN_LABELS: Record<string, Record<string, string>> = {
+  'claude-plan': {
+    pro: 'Claude Pro',
+    max: 'Claude Max',
+    team: 'Claude Team',
+    enterprise: 'Claude Enterprise',
+    ultra: 'Claude Ultra'
+  },
+  'cursor-plan': {
+    ultra: 'Cursor Ultra',
+    pro: 'Cursor Pro',
+    pro_plus: 'Cursor Pro+',
+    business: 'Cursor Business',
+    team: 'Cursor Team',
+    enterprise: 'Cursor Enterprise',
+    hobby: 'Cursor Hobby',
+    free: 'Cursor Free'
+  },
+  'google-plan': {
+    pro: 'Google AI Pro',
+    ultra: 'Google AI Ultra',
+    free: 'Google'
+  },
+  'grok-plan': {
+    plus: 'Grok Plus',
+    premium: 'Grok Premium',
+    super: 'Grok Super',
+    supergrok: 'SuperGrok',
+    ultra: 'Grok Ultra',
+    free: 'Grok Free'
+  },
+  'openai-chatgpt': {
+    plus: 'ChatGPT Plus',
+    pro: 'ChatGPT Pro',
+    team: 'ChatGPT Team',
+    business: 'ChatGPT Business',
+    enterprise: 'ChatGPT Enterprise',
+    edu: 'ChatGPT Edu',
+    go: 'ChatGPT Go',
+    free: 'ChatGPT Free'
+  }
+}
+
+/** Provider line for a signed-in plan, e.g. claude-plan + pro → "Claude Pro". */
+export function subscriptionProviderLabel(
+  provider: string,
+  plan: string | null | undefined
+): string | null {
+  const names = SUBSCRIPTION_PLAN_LABELS[provider]
+  const key = String(plan || '')
+    .trim()
+    .toLowerCase()
+  if (!names || !key) return null
+  return names[key] || null
 }
 
 /** Drop redundant “· via Provider” suffixes — provider shows under the name. */

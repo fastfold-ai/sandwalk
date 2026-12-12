@@ -189,6 +189,12 @@ class MutateMixin:
                 enable_models_for_provider(config, key)
             config.save()
             sync_process_env_from_config(config)
+            if key == "opencode":
+                from agent.opencode_connect import write_cli_key
+
+                saved_key = sets.get("OPENCODE_API_KEY", "").strip()
+                if saved_key:
+                    write_cli_key(saved_key)
             if clears:
                 unset_process_env_for_config_keys(
                     [by_env[env_name][0] for env_name in clears]
@@ -270,6 +276,10 @@ class MutateMixin:
         # LLM providers: 1-token chat probe (GET /models is not trusted).
         # Bedrock tests the IAM / profile chain even when no access keys are set.
         if supports_llm_key_probe(key):
+            if key == "opencode":
+                from agent.opencode_connect import sync_cli_key
+
+                sync_cli_key()
             result = probe_llm_api_key(
                 key,
                 self._secret_value(key),

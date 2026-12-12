@@ -445,7 +445,7 @@ def install_skill(
         src_type = detect_source_type(source)
 
     if src_type == "local":
-        return _install_local(source, dest, manifest_source=manifest_source)
+        return _publish(_install_local(source, dest, manifest_source=manifest_source))
 
     url, ref, subpath = _parse_github(source)
 
@@ -454,7 +454,7 @@ def install_skill(
     if prefer_npx and _skills._npx_available():
         result = _skills._npx_install(source)
         if result.get("ok"):
-            return result
+            return _publish(result)
         logger.debug("npx skills add failed, falling back to git/archive: %s", result.get("summary"))
 
     owner_repo = _skills._owner_repo_from_source(source)
@@ -463,7 +463,18 @@ def install_skill(
     # Unpinned installs track the latest GitHub Release (not floating HEAD),
     # so the labeled version matches the content that was copied.
     install_ref = ref or release_tag
-    return _install_github_source(source, url, install_ref, subpath, dest, release_tag)
+    return _publish(_install_github_source(source, url, install_ref, subpath, dest, release_tag))
+
+
+def _publish(result: dict) -> dict:
+    if result.get("ok"):
+        try:
+            from agent.skills.cli_sync import sync_plan_cli_skills
+
+            sync_plan_cli_skills()
+        except OSError:
+            pass
+    return result
 
 
 def _install_local(

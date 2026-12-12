@@ -1,6 +1,6 @@
 import type { IntegrationSummary } from '@sandwalk/agent-ui-core'
 import { Check, ChevronDown, ChevronRight, Copy, Eye, EyeOff, Loader, Trash2 } from 'lucide-react'
-import { type ReactNode, useEffect, useMemo, useState } from 'react'
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
 import { IntegrationIcon } from '@/components/agents/IntegrationIcon'
@@ -24,6 +24,7 @@ import {
   primaryMaskedPreview,
   qwenEndpointValue
 } from './models-view-utils'
+import { ProviderKeyContext,PROVIDERS_WITH_PLAN_CARD } from './ProviderKeyRow'
 import type { CloudKeyStatus } from './use-models-view-api-keys'
 
 function providerCopy(key: string) {
@@ -45,6 +46,13 @@ function cloudStatusLabel(status: CloudKeyStatus) {
       <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
         <Check className="size-3.5 shrink-0" />
         Connected
+      </span>
+    )
+  }
+  if (status === 'expired') {
+    return (
+      <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
+        Key expired
       </span>
     )
   }
@@ -100,6 +108,7 @@ export function ModelsApiKeysSection({
   ) => Promise<{ ok: boolean; message: string }>
 }) {
   const [activeKey, setActiveKey] = useState<string | null>(null)
+  const probedKeys = useRef(new Set<string>())
   const [pendingAction, setPendingAction] = useState<
     'test' | 'save' | 'remove' | 'reveal' | 'copy' | null
   >(null)
@@ -120,6 +129,39 @@ export function ModelsApiKeysSection({
     setPendingAction(null)
     setCopied(false)
   }, [activeKey])
+
+  // A saved key is not proof it still works. Check OpenCode once per visit
+  // so an expired key shows as failed instead of Connected.
+  useEffect(() => {
+    const opencode = providerIntegrations.find(item => item.key === 'opencode')
+    if (!opencode?.configured || probedKeys.current.has('opencode')) return
+    probedKeys.current.add('opencode')
+    void onTestProviderKey('opencode')
+  }, [onTestProviderKey, providerIntegrations])
+
+  // A provider with a plan sign-in keeps its API key inside that card.
+  const planCardKeys = useMemo(() => {
+    const merged: readonly string[] = chatGPTSignIn ? PROVIDERS_WITH_PLAN_CARD : []
+    return new Set(merged)
+  }, [chatGPTSignIn])
+  const keyOnlyIntegrations = useMemo(
+    () => providerIntegrations.filter(item => !planCardKeys.has(item.key)),
+    [planCardKeys, providerIntegrations]
+  )
+  const providerKeys = useMemo(
+    () => ({
+      statusFor: (integrationKey: string) => {
+        const integration = providerIntegrations.find(item => item.key === integrationKey)
+        if (!integration) return null
+        const status = cloudStatusFor(integration)
+        return status === 'connected' || status === 'unreachable' || status === 'expired'
+          ? status
+          : 'unset'
+      },
+      open: (integrationKey: string) => setActiveKey(integrationKey)
+    }),
+    [cloudStatusFor, providerIntegrations]
+  )
 
   const toggleReveal = async () => {
     if (!activeIntegration) return
@@ -304,8 +346,7 @@ export function ModelsApiKeysSection({
         <div className="min-w-0 pr-3">
           <h3 className="text-base font-semibold">Cloud</h3>
           <p className="text-muted-foreground mt-1 text-sm">
-            Providers and the models offered in the composer picker. Keys are
-            stored only on this computer.
+            Sign in with a plan you already pay for, or add an API key.
           </p>
         </div>
         <ChevronDown
@@ -317,15 +358,16 @@ export function ModelsApiKeysSection({
       </button>
 
       {open ? (
-        <div className="space-y-3">
-          {chatGPTSignIn}
-          {providerIntegrations.length === 0 ? (
+        <div className="space-y-4">
+          {keyOnlyIntegrations.length === 0 && !chatGPTSignIn ? (
             <p className="text-muted-foreground text-sm">
               No LLM provider integrations available from the agent backend.
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {providerIntegrations.map(integration => {
+            <ProviderKeyContext.Provider value={providerKeys}>
+              <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-3">
+                {chatGPTSignIn}
+                {keyOnlyIntegrations.map(integration => {
                 const copy = providerCopy(integration.key)
                 const title =
                   copy?.cardTitle || integration.name || integration.key
@@ -334,9 +376,9 @@ export function ModelsApiKeysSection({
                     key={integration.key}
                     type="button"
                     onClick={() => setActiveKey(integration.key)}
-                    className="hover:bg-muted/40 flex h-16 items-center gap-3 rounded-xl border px-3 text-left transition-colors"
+                    className="hover:bg-muted/40 flex h-[4.75rem] items-center gap-3 rounded-xl border px-2.5 text-left transition-colors"
                   >
-                    <span className="bg-muted/50 grid size-9 shrink-0 place-items-center rounded-lg">
+                    <span className="bg-muted/60 grid size-8 shrink-0 place-items-center rounded-full">
                       <IntegrationIcon integration={integration} size="sm" />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -349,7 +391,8 @@ export function ModelsApiKeysSection({
                   </button>
                 )
               })}
-            </div>
+              </div>
+            </ProviderKeyContext.Provider>
           )}
         </div>
       ) : null}

@@ -36,12 +36,12 @@ export function ComposerTokenUsage({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative grid size-7 place-items-center rounded-full"
+          className="relative grid size-6 place-items-center rounded-full"
           aria-label="Context usage"
         >
           <svg
             viewBox="0 0 24 24"
-            className="size-5 -rotate-90"
+            className="size-4 -rotate-90"
             aria-hidden
           >
             <circle

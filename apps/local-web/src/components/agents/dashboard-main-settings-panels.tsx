@@ -23,6 +23,11 @@ import {
 } from './dashboard-main-views-lazy'
 import type { DashboardMainViewsProps } from './dashboard-main-views-types'
 import { ChatGPTSignInCard } from './models-view/ChatGPTSignInCard'
+import { ClaudeSubscriptionCard } from './models-view/ClaudeSubscriptionCard'
+import { CursorSubscriptionCard } from './models-view/CursorSubscriptionCard'
+import { GoogleSubscriptionCard } from './models-view/GoogleSubscriptionCard'
+import { OpenCodeConnectCard } from './models-view/OpenCodeConnectCard'
+import { GrokSubscriptionCard } from './models-view/GrokSubscriptionCard'
 
 export function DashboardMainSettingsPanels(props: DashboardMainViewsProps) {
   const {
@@ -323,17 +328,50 @@ export function DashboardMainSettingsPanels(props: DashboardMainViewsProps) {
           })
         }
         renderChatGPTSignIn={reload => (
-          <ChatGPTSignInCard
-            client={client}
-            onConnected={async () => {
-              await reload()
-              await loadModelOptions({ force: true })
-            }}
-            onDisconnected={async () => {
-              await reload()
-              await loadModelOptions({ force: true })
-            }}
-          />
+          <>
+            <ChatGPTSignInCard
+              client={client}
+              layout="row"
+              onConnected={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+              onDisconnected={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+            />
+            <ClaudeSubscriptionCard client={client} layout="row" />
+            <GoogleSubscriptionCard
+              client={client}
+              onChanged={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+            />
+            <GrokSubscriptionCard
+              client={client}
+              onChanged={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+            />
+            <OpenCodeConnectCard
+              key="opencode"
+              client={client}
+              onChanged={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+            />
+            <CursorSubscriptionCard
+              client={client}
+              onChanged={async () => {
+                await reload()
+                await loadModelOptions({ force: true })
+              }}
+            />
+          </>
         )}
       />
     )

@@ -84,6 +84,29 @@ def _cloud_provider_key_present(cfg: Config, provider: str) -> bool:
         from agent.config.chatgpt_auth import is_connected
 
         return is_connected()
+    if provider == "claude-plan":
+        from agent.claude_subscription import list_accounts
+
+        return any(
+            account.get("connected") and account.get("email")
+            for account in list_accounts().get("accounts") or []
+        )
+    if provider == "cursor-plan":
+        from agent.cursor_subscription import is_connected as cursor_connected
+
+        return cursor_connected()
+    if provider == "grok-plan":
+        from agent.grok_subscription import is_connected as grok_connected
+
+        return grok_connected()
+    if provider == "opencode-plan":
+        from agent.opencode_plan import is_connected as opencode_plan_connected
+
+        return opencode_plan_connected()
+    if provider == "google-plan":
+        from agent.google_subscription import is_connected as google_connected
+
+        return google_connected()
     return bool(cfg.llm_api_key(provider))
 
 
@@ -99,6 +122,11 @@ def sync_models_for_unconfigured_providers(cfg: Config) -> bool:
         "anthropic",
         "openai",
         "openai-chatgpt",
+        "claude-plan",
+        "cursor-plan",
+        "grok-plan",
+        "google-plan",
+        "opencode-plan",
         *OPENAI_COMPATIBLE_PROVIDERS.keys(),
     )
     for provider in providers:

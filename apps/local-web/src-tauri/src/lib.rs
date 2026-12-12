@@ -1059,7 +1059,7 @@ fn agent_port_open() -> bool {
 
 /// Linux equivalent of the Mac menu-bar helper: a systemd user service.
 /// If the unit is not installed yet, start the CLI directly.
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn linux_sandwalk_bin() -> Option<PathBuf> {
     let packaged = PathBuf::from("/usr/bin/sandwalk");
     if packaged.is_file() {
@@ -1081,7 +1081,7 @@ fn linux_sandwalk_bin() -> Option<PathBuf> {
     None
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn which_sandwalk() -> Result<PathBuf, String> {
     let output = Command::new("sh")
         .args(["-c", "command -v sandwalk"])
@@ -1096,7 +1096,7 @@ fn which_sandwalk() -> Result<PathBuf, String> {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
 fn ensure_server_helper() {
     if agent_port_open() {
         return;
@@ -1120,6 +1120,40 @@ fn ensure_server_helper() {
     let _ = Command::new(bin)
         .args(["serve", "--host", "127.0.0.1", "--port", "8787"])
         .env("OPENBLAS_CORETYPE", "ARMV8")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn();
+}
+
+/// Python shipped beside the Windows exe: `Sandwalk/runtime/python.exe`.
+#[cfg(target_os = "windows")]
+fn windows_runtime_python() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let runtime = exe.parent()?.join("runtime");
+    for name in ["python.exe", "python3.12.exe", "python3.exe"] {
+        let candidate = runtime.join(name);
+        if candidate.is_file() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Start the bundled agent. The Mac helper is a nested app and Linux uses
+/// systemd; Windows has neither, so the installer carries its own CPython.
+#[cfg(target_os = "windows")]
+fn ensure_server_helper() {
+    if agent_port_open() {
+        return;
+    }
+    let Some(python) = windows_runtime_python() else {
+        return;
+    };
+    let _ = Command::new(python)
+        .args(["-m", "cli", "serve", "--host", "127.0.0.1", "--port", "8787"])
+        .env("SANDWALK_CLIENT", "windows")
+        .env("PYTHONUTF8", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

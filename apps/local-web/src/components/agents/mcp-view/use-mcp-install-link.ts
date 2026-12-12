@@ -4,8 +4,8 @@ import { useEffect, useRef } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { openMcpOAuthBrowser } from './mcp-oauth-browser'
 import { parseMcpInstallLink } from './mcp-install-link'
+import { openMcpOAuthBrowser } from './mcp-oauth-browser'
 
 const FASTFOLD = {
   name: 'Fastfold',

@@ -20,6 +20,8 @@ VALID_LLM_PROVIDERS = frozenset(
         "moonshot",
         "nvidia",
         "opencode",
+        # Free OpenCode models. Chats run through the official OpenCode CLI.
+        "opencode-plan",
         "deepseek",
         "minimax",
         "mistral",
@@ -33,6 +35,14 @@ VALID_LLM_PROVIDERS = frozenset(
         "meta",
         # Sign in with ChatGPT: OAuth-backed OpenAI Responses API (no API key).
         "openai-chatgpt",
+        # Claude Code subscription. Chats run through the official Claude CLI.
+        "claude-plan",
+        # Cursor subscription. Chats run through the official Cursor CLI.
+        "cursor-plan",
+        # Grok subscription. Chats run through xAI's official Grok CLI.
+        "grok-plan",
+        # Google plan. Chats run through the Antigravity CLI.
+        "google-plan",
     }
 )
 
