@@ -2,6 +2,7 @@ import { MessageSquare, SquareTerminal } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { SandwalkMark } from '@/components/SandwalkMark'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import {
   CLI_HARNESS_PRESETS,
   type PaneSplitDirection,
@@ -56,14 +57,22 @@ export function SplitMenuBlock({
       <TabContextSubmenu
         icon={<SplitDownIcon />}
         label="Split Down"
-        trailing={<span className="text-[11px] tabular-nums">⇧⌘D</span>}
+        trailing={
+          <span className="text-[11px] tabular-nums">
+            {shortcutLabel({ mod: true, shift: true, key: 'D' })}
+          </span>
+        }
       >
         {flyout('vertical')}
       </TabContextSubmenu>
       <TabContextSubmenu
         icon={<SplitRightIcon />}
         label="Split Right"
-        trailing={<span className="text-[11px] tabular-nums">⌘D</span>}
+        trailing={
+          <span className="text-[11px] tabular-nums">
+            {shortcutLabel({ mod: true, key: 'D' })}
+          </span>
+        }
       >
         {flyout('horizontal')}
       </TabContextSubmenu>

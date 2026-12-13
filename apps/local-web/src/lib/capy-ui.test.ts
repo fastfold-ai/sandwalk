@@ -191,16 +191,20 @@ describe('Capy shortcut storage', () => {
     window.removeEventListener(CAPY_SHORTCUT_CHANGE_EVENT, onChange)
     expect(readCapyShortcut()).toEqual(shortcut)
     expect(seen).toEqual([shortcut])
-    expect(capyShortcutSymbols(shortcut)).toEqual(['⌃', '⇧', '⌘', 'enter'])
+    expect(capyShortcutSymbols(shortcut, 'macos')).toEqual(['⌃', '⇧', '⌘', 'enter'])
     expect(
-      capyShortcutSymbols({
-        ctrl: false,
-        alt: true,
-        shift: false,
-        meta: false,
-        key: 'k'
-      })
+      capyShortcutSymbols(
+        {
+          ctrl: false,
+          alt: true,
+          shift: false,
+          meta: false,
+          key: 'k'
+        },
+        'macos'
+      )
     ).toEqual(['⌥', 'K'])
+    expect(capyShortcutSymbols(shortcut, 'windows')).toEqual(['Ctrl+Shift+Enter'])
   })
 
   it('builds a shortcut only after two keys, and ignores Escape', () => {

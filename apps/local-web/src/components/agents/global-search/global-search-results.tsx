@@ -13,6 +13,7 @@ import {
   CommandItem
 } from '@/components/ui/command'
 import { getFileIcon } from '@/lib/file-icons'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn, relativeTime } from '@/lib/utils'
 
 import {
@@ -139,7 +140,9 @@ export function GlobalSearchResults({
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium">New session</div>
             </div>
-            <span className="text-muted-foreground text-[11px]">⌘N</span>
+            <span className="text-muted-foreground text-[11px]">
+              {shortcutLabel({ mod: true, key: 'N' })}
+            </span>
           </CommandItem>
           {DASHBOARD_COMMANDS.map(command => {
             const IconComponent = command.icon

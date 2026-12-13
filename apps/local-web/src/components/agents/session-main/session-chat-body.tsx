@@ -369,6 +369,7 @@ export function SessionChatBody({
               skills={agentComposerSlotProps.skills}
               mcpServers={agentComposerSlotProps.mcpServers}
               workspaceFiles={agentComposerSlotProps.workspaceFiles}
+              patchChat={patchChat}
               reserveFloatingChip={sandboxChipVisible(
                 agentComposerSlotProps.sessionSandboxStatus,
                 agentComposerSlotProps.sessionSandboxPhase

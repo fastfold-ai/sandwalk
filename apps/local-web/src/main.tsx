@@ -11,7 +11,7 @@ import { Toaster } from './components/ui/sonner.tsx'
 import { ChatStoreProvider } from './hooks/chat-store-context.tsx'
 import { DesktopUpdateProvider } from './hooks/useDesktopUpdate.tsx'
 import { installBlockBrowserBackspace } from './lib/block-browser-backspace.ts'
-import { isMacDesktopOverlay, platformOS } from './lib/desktop.ts'
+import { isDesktopGlass, isMacDesktopOverlay, platformOS } from './lib/desktop.ts'
 import { usesDesktopHashRouter } from './lib/desktop-spa-route.ts'
 import { installPerfProbe } from './lib/perf-probe.ts'
 import {
@@ -50,14 +50,18 @@ installBlockBrowserBackspace()
 
 document.documentElement.dataset.platform = platformOS()
 if (isMacDesktopOverlay()) {
+  document.documentElement.classList.add('sandwalk-mac-overlay')
+}
+if (isDesktopGlass()) {
   document.documentElement.classList.add(
-    'sandwalk-mac-overlay',
     'sandwalk-mac-glass',
     'sandwalk-mac-glass-active'
   )
   applyLiquidGlass(getStoredLiquidGlass())
   applyGlassMaterial(getStoredGlassMaterial())
   applyGlassTintStrength(getStoredGlassTintStrength())
+}
+if (isMacDesktopOverlay()) {
   applyDockIcon(getStoredDockIcon())
 }
 

@@ -119,8 +119,9 @@ def register_events_mux_routes(app: FastAPI, deps: AppDeps) -> None:
             OBSERVABILITY.sse_opened()
             lifecycle_q = session_event_bus.subscribe_queue()
             gens = {sid: EVENT_NOTIFIER.generation(sid) for sid in session_ids}
-            for sid in session_ids:
-                cursors.setdefault(sid, 0)
+            # Chats the client has no cursor for start at their latest run,
+            # not at the beginning (see ``resume_sequence``).
+            fresh = {sid for sid in session_ids if sid not in cursors}
             yield ": connected\n\n"
             held_lifecycle: dict | None = None
             # Per-session (generation, monotonic time) of our last DB read.
@@ -147,12 +148,20 @@ def register_events_mux_routes(app: FastAPI, deps: AppDeps) -> None:
                             continue
                         last_read[sid] = (gen, now)
                         owner = deps.store_for_session(sid)
+                        if sid in fresh:
+                            fresh.discard(sid)
+                            cursors[sid] = await asyncio.to_thread(
+                                owner.resume_sequence, sid
+                            )
                         events = await asyncio.to_thread(
                             owner.list_events,
                             sid,
                             after_sequence=cursors.get(sid, 0),
+                            # Catching up: token chunks of finished runs are
+                            # noise. Live reads keep every chunk.
+                            skip_settled_deltas=prev is None,
                         )
-                        for event in events:
+                        for index, event in enumerate(events):
                             cursors[sid] = event.sequence
                             data = json.dumps(
                                 {
@@ -164,8 +173,12 @@ def register_events_mux_routes(app: FastAPI, deps: AppDeps) -> None:
                                 },
                                 separators=(",", ":"),
                             )
+                            # One flush pad per batch. Padding every frame
+                            # turned a 65,000-event catch-up into 541 MB.
                             yield sse_data(
-                                data, event_id=f"t:{sid}:{event.sequence}"
+                                data,
+                                event_id=f"t:{sid}:{event.sequence}",
+                                pad=index == len(events) - 1,
                             )
                             emitted = True
                     pending_life = [held_lifecycle] if held_lifecycle else []

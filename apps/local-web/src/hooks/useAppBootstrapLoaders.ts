@@ -326,7 +326,7 @@ export function useAppBootstrapLoaders({
               // would cancel the coalesced fetch for every waiter.
               const history = await dedupeAsync(
                 `preview:${client.baseUrl}:${id}`,
-                () => client.listMessages(id)
+                () => client.listMessages(id, { tail: 1 })
               )
               if (signal?.aborted) return
               entries.push([
@@ -401,10 +401,14 @@ export function useAppBootstrapLoaders({
 
   const loadMcpServers = useCallback(async () => {
     invalidateDedupe(`mcp-servers:${client.baseUrl}`)
-    setMcpServers(
-      await dedupeAsync(`mcp-servers:${client.baseUrl}`, () =>
-        client.listMcpServers()
-      )
+    const servers = await dedupeAsync(`mcp-servers:${client.baseUrl}`, () =>
+      client.listMcpServers()
+    )
+    // Same list, same array: a new one re-renders every user row in the chat.
+    setMcpServers(prev =>
+      sameArrayBy(prev, servers, server => JSON.stringify(server))
+        ? prev
+        : servers
     )
   }, [client])
 

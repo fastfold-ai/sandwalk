@@ -76,16 +76,61 @@ class MessageMixin:
             )
         return int(cursor.rowcount)
 
-    def list_messages(self, session_id: str) -> list[AgentMessage]:
+    def list_messages(
+        self,
+        session_id: str,
+        *,
+        tail: int | None = None,
+        before: str | None = None,
+        limit: int | None = None,
+    ) -> list[AgentMessage]:
         with self._connect() as connection:
-            rows = connection.execute(
-                """
-                SELECT * FROM messages
-                WHERE session_id = ?
-                ORDER BY created_at ASC, id ASC
-                """,
-                (session_id,),
-            ).fetchall()
+            if before:
+                bound = max(1, min(int(limit or 40), 200))
+                cursor = connection.execute(
+                    """
+                    SELECT created_at FROM messages
+                    WHERE id = ? AND session_id = ?
+                    """,
+                    (before, session_id),
+                ).fetchone()
+                if cursor is None:
+                    return []
+                created_at = cursor["created_at"]
+                rows = connection.execute(
+                    """
+                    SELECT * FROM messages
+                    WHERE session_id = ?
+                      AND (
+                        created_at < ?
+                        OR (created_at = ? AND id < ?)
+                      )
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT ?
+                    """,
+                    (session_id, created_at, created_at, before, bound),
+                ).fetchall()
+                rows.reverse()
+            elif tail is not None and tail > 0:
+                rows = connection.execute(
+                    """
+                    SELECT * FROM messages
+                    WHERE session_id = ?
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT ?
+                    """,
+                    (session_id, int(tail)),
+                ).fetchall()
+                rows.reverse()
+            else:
+                rows = connection.execute(
+                    """
+                    SELECT * FROM messages
+                    WHERE session_id = ?
+                    ORDER BY created_at ASC, id ASC
+                    """,
+                    (session_id,),
+                ).fetchall()
         return [message_from_row(row) for row in rows]
 
     def set_message_feedback(

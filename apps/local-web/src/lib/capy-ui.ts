@@ -1,3 +1,6 @@
+import { platformOS } from '@/lib/desktop'
+import { shortcutLabel } from '@/lib/shortcut-label'
+
 export const CAPY_UI_STORAGE_KEY = 'capy.ui'
 
 export type CapyWindowState = {
@@ -161,7 +164,23 @@ export function writeCapyShortcut(shortcut: CapyShortcut) {
   )
 }
 
-export function capyShortcutSymbols(shortcut: CapyShortcut = readCapyShortcut()): string[] {
+export function capyShortcutSymbols(
+  shortcut: CapyShortcut = readCapyShortcut(),
+  os = platformOS()
+): string[] {
+  if (os !== 'macos') {
+    const label = shortcutLabel(
+      {
+        ctrl: shortcut.ctrl,
+        alt: shortcut.alt,
+        shift: shortcut.shift,
+        mod: shortcut.meta,
+        key: shortcut.key ?? undefined
+      },
+      os
+    )
+    return label ? [label] : []
+  }
   const symbols: string[] = []
   if (shortcut.ctrl) symbols.push('⌃')
   if (shortcut.alt) symbols.push('⌥')

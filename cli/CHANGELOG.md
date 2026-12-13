@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.24] - 2026-12-12
+
+### Changed
+
+- Opening a long chat paints the newest messages first. Older messages load as you scroll up.
+- Windows drops the native caption bar and uses Mica, with Acrylic where Mica is unavailable.
+- Shortcut hints use Ctrl, Alt, and Shift on Windows and Linux.
+
+### Fixed
+
+- Opening a chat no longer replays every past token through the live event stream.
+
 ## [0.1.23] - 2026-12-11
 
 ### Added

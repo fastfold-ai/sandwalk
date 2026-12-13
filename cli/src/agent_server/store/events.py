@@ -11,6 +11,8 @@ from agent_server.models import EventEnvelope
 from agent_server.store.event_notifier import EVENT_NOTIFIER
 from agent_server.store.util import utc_now
 
+RUN_END_TYPES = ("run.completed", "run.failed", "run.interrupted")
+
 
 class EventMixin:
     def append_event(
@@ -83,16 +85,42 @@ class EventMixin:
         except Exception:  # noqa: BLE001
             pass
 
-    def list_events(self, session_id: str, *, after_sequence: int = 0) -> list[EventEnvelope]:
+    def list_events(
+        self,
+        session_id: str,
+        *,
+        after_sequence: int = 0,
+        exclude_types: tuple[str, ...] = (),
+        skip_settled_deltas: bool = False,
+    ) -> list[EventEnvelope]:
+        """Events after a cursor, oldest first.
+
+        ``skip_settled_deltas`` drops the streamed token chunks of runs that
+        already ended. A client catching up only needs the final message; one
+        chat was replaying 65,000 chunks on every first open.
+        """
+        sql = "SELECT * FROM events WHERE session_id = ? AND sequence > ?"
+        params: list[Any] = [session_id, after_sequence]
+        if exclude_types:
+            sql += f" AND type NOT IN ({','.join('?' * len(exclude_types))})"
+            params.extend(exclude_types)
+        if skip_settled_deltas:
+            sql += f"""
+                AND NOT (
+                    type = 'assistant.delta'
+                    AND run_id IN (
+                        SELECT run_id FROM events
+                        WHERE session_id = ?
+                          AND run_id IS NOT NULL
+                          AND type IN ({','.join('?' * len(RUN_END_TYPES))})
+                    )
+                )
+            """
+            params.append(session_id)
+            params.extend(RUN_END_TYPES)
+        sql += " ORDER BY sequence ASC"
         with self._connect() as connection:
-            rows = connection.execute(
-                """
-                SELECT * FROM events
-                WHERE session_id = ? AND sequence > ?
-                ORDER BY sequence ASC
-                """,
-                (session_id, after_sequence),
-            ).fetchall()
+            rows = connection.execute(sql, params).fetchall()
         return [
             EventEnvelope(
                 id=row["id"],
@@ -105,6 +133,25 @@ class EventMixin:
             )
             for row in rows
         ]
+
+    def resume_sequence(self, session_id: str) -> int:
+        """Cursor for a client that has no cursor of its own for this chat.
+
+        Everything before the latest run is already served by the history
+        endpoints, so a live stream starts just before that run instead of
+        replaying the whole chat.
+        """
+        with self._connect() as connection:
+            row = connection.execute(
+                """
+                SELECT sequence FROM events
+                WHERE session_id = ? AND type = 'run.started'
+                ORDER BY sequence DESC
+                LIMIT 1
+                """,
+                (session_id,),
+            ).fetchone()
+        return max(0, int(row["sequence"]) - 1) if row else 0
 
     def clear_events(self, session_id: str) -> int:
         with self._write_lock, self._connect() as connection:

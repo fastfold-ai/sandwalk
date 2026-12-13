@@ -34,13 +34,28 @@ describe('reuseTimelineItems', () => {
     expect(merged[1]).toBe(next[1])
   })
 
-  it('does not reuse when the entry object or tool list changed', () => {
+  it('reuses a rebuilt entry with the same fields, and when rows load above', () => {
+    const prev: ChatTimelineItem[] = [{ kind: 'entry', key: 'a', entry: entryA }]
+    const next: ChatTimelineItem[] = [
+      { kind: 'entry', key: 'b', entry: entryB },
+      { kind: 'entry', key: 'a', entry: { ...(entryA as object) } as never }
+    ]
+    const merged = reuseTimelineItems(prev, next)
+    expect(merged[0]).toBe(next[0])
+    expect(merged[1]).toBe(prev[0])
+  })
+
+  it('does not reuse when an entry field or the tool list changed', () => {
     const prev: ChatTimelineItem[] = [
       { kind: 'entry', key: 'a', entry: entryA },
       { kind: 'tool_run', key: 't', tools: [toolX] }
     ]
     const next: ChatTimelineItem[] = [
-      { kind: 'entry', key: 'a', entry: { ...(entryA as object) } as never },
+      {
+        kind: 'entry',
+        key: 'a',
+        entry: { ...(entryA as object), content: 'edited' } as never
+      },
       { kind: 'tool_run', key: 't', tools: [toolX, { id: 'y', name: 'cat' } as never] }
     ]
     const merged = reuseTimelineItems(prev, next)

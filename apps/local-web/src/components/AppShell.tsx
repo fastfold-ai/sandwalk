@@ -1,4 +1,5 @@
 import { OfflineBanner } from '@/components/app/OfflineBanner'
+import { WindowsCaptionButtons } from '@/components/WindowsCaptionButtons'
 import type { AppShellProps } from '@/components/app-shell-props'
 import { AppDialogs } from '@/components/AppDialogs'
 import { AppShellMain } from '@/components/AppShellMain'
@@ -21,7 +22,8 @@ export function AppShell(props: AppShellProps) {
         divider must run edge-to-edge. Traffic-light clearance
         lives in .sandwalk-sidebar-chrome under mac overlay.
       */}
-      <div className="sandwalk-shell bg-background flex h-full w-full flex-col overflow-hidden">
+      <div className="sandwalk-shell bg-background relative flex h-full w-full flex-col overflow-hidden">
+        <WindowsCaptionButtons />
         <ResizablePanelGroup
           id={SHELL_PANEL_GROUP_ID}
           direction="horizontal"

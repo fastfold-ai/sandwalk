@@ -734,7 +734,11 @@ pub fn inject_bootstrap_script(
 ) -> String {
     let os = std::env::consts::OS;
     let overlay = if os == "macos" && window_kind != "about" {
-        "try{document.documentElement.classList.add('sandwalk-mac-overlay','sandwalk-mac-glass');document.documentElement.dataset.platform='macos';}catch(e){}"
+        "try{document.documentElement.classList.add('sandwalk-mac-overlay','sandwalk-mac-glass','sandwalk-mac-glass-active');document.documentElement.dataset.platform='macos';}catch(e){}"
+    } else if os == "windows" && window_kind != "about" {
+        // Same frost classes as macOS. Windows has no overlay title bar;
+        // Mica/Acrylic is the native glass (see the window builder).
+        "try{document.documentElement.classList.add('sandwalk-mac-glass','sandwalk-mac-glass-active');document.documentElement.dataset.platform='windows';}catch(e){}"
     } else {
         ""
     };
@@ -804,7 +808,7 @@ pub fn attach_window_lifecycle(window: &WebviewWindow, hide_on_close: bool) {
                 let _ = win_clone.emit("sandwalk-window-fullscreen", fullscreen);
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         tauri::WindowEvent::Focused(focused) => {
             let _ = win_clone.emit("sandwalk-window-glass-active", *focused);
         }
@@ -857,6 +861,23 @@ pub fn build_sandwalk_window(
             .title_bar_style(tauri::TitleBarStyle::Overlay)
             .hidden_title(true)
             .traffic_light_position(tauri::LogicalPosition::new(19.0, 24.0));
+    }
+    // Tauri's window guide: the native caption only goes away with
+    // decorations off, and Mica/Acrylic only show through a transparent
+    // window. Mica is Windows 11; Acrylic is the Windows 10 fallback
+    // (the first supported effect wins).
+    #[cfg(target_os = "windows")]
+    {
+        use tauri::window::{Effect, EffectsBuilder};
+        win = win
+            .decorations(false)
+            .transparent(true)
+            .shadow(true)
+            .effects(
+                EffectsBuilder::new()
+                    .effects([Effect::Mica, Effect::Acrylic])
+                    .build(),
+            );
     }
 
     let window = win.build().map_err(|e| e.to_string())?;

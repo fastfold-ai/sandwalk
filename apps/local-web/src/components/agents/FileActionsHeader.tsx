@@ -16,6 +16,7 @@ import {
   PopoverTrigger
 } from '@/components/ui/popover'
 import { copyText } from '@/lib/clipboard'
+import { shortcutLabel } from '@/lib/shortcut-label'
 
 export function FileActionsHeader({
   path,
@@ -85,7 +86,7 @@ export function FileActionsHeader({
                 <Save className="size-3.5" />
                 Save
                 <span className="text-muted-foreground ml-auto text-[10px]">
-                  ⌘S
+                  {shortcutLabel({ mod: true, key: 'S' })}
                 </span>
               </button>
             ) : null}

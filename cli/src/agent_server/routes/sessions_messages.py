@@ -22,12 +22,25 @@ def register_message_routes(app: FastAPI, deps: AppDeps) -> None:
     service = deps.service
 
     @app.get("/v1/sessions/{session_id}/messages", response_model=MessageList)
-    async def list_messages(session_id: str) -> MessageList:
+    async def list_messages(
+        session_id: str,
+        tail: int | None = None,
+        before: str | None = None,
+        limit: int | None = None,
+    ) -> MessageList:
         owner = await asyncio.to_thread(deps.store_for_session, session_id)
         if await asyncio.to_thread(owner.get_session, session_id) is None:
             raise HTTPException(status_code=404, detail="Session not found.")
+        bounded = None if tail is None else max(1, min(int(tail), 200))
+        page = None if limit is None else max(1, min(int(limit), 200))
         return MessageList(
-            data=await asyncio.to_thread(owner.list_messages, session_id),
+            data=await asyncio.to_thread(
+                owner.list_messages,
+                session_id,
+                tail=bounded,
+                before=before,
+                limit=page,
+            ),
             feedback=await asyncio.to_thread(owner.get_session_feedback, session_id),
         )
 

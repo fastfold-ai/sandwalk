@@ -19,12 +19,23 @@ def register_session_event_routes(app: FastAPI, deps: AppDeps) -> None:
     store = deps.store
 
     @app.get("/v1/sessions/{session_id}/events/history", response_model=EventList)
-    async def list_event_history(session_id: str) -> EventList:
-        """One-shot replay of persisted session events (for export / debugging)."""
+    async def list_event_history(session_id: str, exclude: str | None = None) -> EventList:
+        """One-shot replay of persisted session events.
+
+        ``exclude`` is a comma list of event types to leave out. Opening a
+        chat passes ``assistant.delta``: the streamed token chunks are most
+        of the payload and the transcript does not use them.
+        """
         owner = await asyncio.to_thread(deps.store_for_session, session_id)
         if await asyncio.to_thread(owner.get_session, session_id) is None:
             raise HTTPException(status_code=404, detail="Session not found.")
-        events = await asyncio.to_thread(owner.list_events, session_id, after_sequence=0)
+        skipped = tuple(part.strip() for part in (exclude or "").split(",") if part.strip())
+        if skipped:
+            events = await asyncio.to_thread(
+                owner.list_events, session_id, after_sequence=0, exclude_types=skipped[:16]
+            )
+        else:
+            events = await asyncio.to_thread(owner.list_events, session_id, after_sequence=0)
         return EventList(data=events)
 
     @app.get("/v1/sessions/{session_id}/events")

@@ -8,6 +8,7 @@ import { isSessionGroupId } from '@sandwalk/agent-ui-core'
 import { type Dispatch, type MutableRefObject, type SetStateAction,useEffect, useRef } from 'react'
 
 import { toolsFromEvents } from '@/components/agents/transcript'
+import { CHAT_OPEN_TAIL } from '@/hooks/useChatHistoryWindow'
 import {
   notifyApprovalRequired,
   notifyRunCompleted
@@ -158,15 +159,36 @@ export function useSessionChatStream({
     }
 
     const controller = new AbortController()
-    void Promise.all([
-      client.listMessages(sessionId, controller.signal),
-      client.listEventHistory(sessionId, controller.signal).catch(() => [])
-    ])
-      .then(([history, events]) => {
+    // Paint the newest screen. Older pages load when the user scrolls up.
+    void client
+      .listMessages(sessionId, { tail: CHAT_OPEN_TAIL, signal: controller.signal })
+      .then(tail => {
+        if (controller.signal.aborted) return
+        patchChat(sessionId, prev =>
+          prev.messagesLoaded && prev.messages.length > tail.length
+            ? prev
+            : { ...prev, messages: tail, messagesLoaded: true }
+        )
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return
+        setError(
+          cause instanceof Error ? cause.message : 'Unable to load messages'
+        )
+        patchChat(sessionId, prev =>
+          prev.messagesLoaded ? prev : { ...prev, messagesLoaded: true }
+        )
+      })
+    void client
+      .listEventHistory(sessionId, controller.signal, {
+        exclude: ['assistant.delta']
+      })
+      .catch(() => [])
+      .then(events => {
+        if (controller.signal.aborted) return
         const derived = toolsFromEvents(events)
         patchChat(sessionId, prev => ({
           ...prev,
-          messages: history,
           tools: derived.tools,
           todosByRunId: derived.todosByRunId,
           plansByRunId: derived.plansByRunId,
@@ -182,8 +204,7 @@ export function useSessionChatStream({
             derived.tokenUsage.inputTokens > 0 ||
             derived.tokenUsage.outputTokens > 0
               ? derived.tokenUsage
-              : prev.tokenUsage,
-          messagesLoaded: true
+              : prev.tokenUsage
         }))
       })
       .catch((cause: unknown) => {

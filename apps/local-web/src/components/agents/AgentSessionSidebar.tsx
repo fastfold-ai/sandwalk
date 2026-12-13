@@ -45,6 +45,7 @@ import {
   UNREAD_DOT_COLOR,
   writeSidebarUnreadFilter
 } from '@/lib/sidebar-unread-filter'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn } from '@/lib/utils'
 
 import { SidebarBatchBar } from './session-sidebar/sidebar-batch-bar'
@@ -277,7 +278,9 @@ export function AgentSessionSidebar({
                   <Search className="size-3" />
                 </Button>
               </TooltipTrigger>
-              <TooltipContent side="bottom">Search ⌘K</TooltipContent>
+              <TooltipContent side="bottom">
+                Search {shortcutLabel({ mod: true, key: 'K' })}
+              </TooltipContent>
             </Tooltip>
             <DropdownMenu open={bellMenuOpen} onOpenChange={setBellMenuOpen}>
               <Tooltip>
@@ -325,7 +328,8 @@ export function AgentSessionSidebar({
                   </DropdownMenuTrigger>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">
-                  {unreadOnly ? 'Show all chats' : 'Show unread'} ⌥⌘U
+                  {unreadOnly ? 'Show all chats' : 'Show unread'}{' '}
+                  {shortcutLabel({ mod: true, alt: true, key: 'U' })}
                 </TooltipContent>
               </Tooltip>
               <DropdownMenuContent align="end" className="min-w-40">
@@ -360,7 +364,9 @@ export function AgentSessionSidebar({
             <Send className="size-3.5" />
             New Agent
           </span>
-          <span className="text-muted-foreground/80 text-[11px]">⌘N</span>
+          <span className="text-muted-foreground/80 text-[11px]">
+            {shortcutLabel({ mod: true, key: 'N' })}
+          </span>
         </button>
         <button
           type="button"

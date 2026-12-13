@@ -72,6 +72,7 @@ import { duplicateChat } from '@/lib/duplicate-chat'
 import type { PaneSplitDirection, PaneSplitTarget } from '@/lib/pane-split'
 import { perfCount } from '@/lib/perf-probe'
 import { relativeTime } from '@/lib/sessions'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn } from '@/lib/utils'
 
 import {
@@ -423,7 +424,8 @@ export function SessionTabs({
     const stripRect = strip.getBoundingClientRect()
     const tabRect = tabEl.getBoundingClientRect()
     const isFullyVisible =
-      tabRect.left >= stripRect.left && tabRect.right <= stripRect.right
+      tabRect.left >= stripRect.left - 4 &&
+      tabRect.right <= stripRect.right + 4
     if (isFullyVisible) {
       didScrollOnceRef.current = true
       return
@@ -442,12 +444,9 @@ export function SessionTabs({
         tabEl.offsetLeft - (strip.clientWidth - tabEl.offsetWidth) / 2
     }
 
-    const behavior: ScrollBehavior = didScrollOnceRef.current
-      ? 'smooth'
-      : 'auto'
-    strip.scrollTo({ left: Math.max(0, targetLeft), behavior })
+    strip.scrollTo({ left: Math.max(0, targetLeft), behavior: 'auto' })
     didScrollOnceRef.current = true
-  }, [activeId, sortableIds, orderedTabs])
+  }, [activeId, sortableIds])
 
   /*
    * Lista del dropdown "All tabs" — mezcla chats y grupos en el mismo
@@ -558,7 +557,13 @@ export function SessionTabs({
           </button>
         </div>
       ) : null}
-      <div ref={stripRef} className="sandwalk-tab-strip-main">
+      <div
+        ref={stripRef}
+        className={cn(
+          'sandwalk-tab-strip-main',
+          orderedItems.length <= 1 && 'sandwalk-tab-strip-single'
+        )}
+      >
         <DndContext
           sensors={sensors}
           collisionDetection={closestCenter}
@@ -767,7 +772,7 @@ export function SessionTabs({
                 >
                   <span>New agent</span>
                   <kbd className="text-muted-foreground/80 rounded border px-1 text-[10px] tabular-nums">
-                    ⌘N
+                    {shortcutLabel({ mod: true, key: 'N' })}
                   </kbd>
                 </TooltipContent>
               </Tooltip>
@@ -780,6 +785,7 @@ export function SessionTabs({
         Right-hand panel: full navigator of all tabs (search + list with state +
         time). Not an "overflow" list anymore — it always shows every tab.
       */}
+      {orderedItems.length > 1 ? (
       <div className="sandwalk-tab-overflow-slot">
         <Popover open={searchOpen} onOpenChange={setSearchOpen}>
           <TooltipProvider delayDuration={300}>
@@ -815,7 +821,7 @@ export function SessionTabs({
               >
                 <span>All tabs</span>
                 <kbd className="text-muted-foreground/80 rounded border px-1 text-[10px] tabular-nums">
-                  ⌘⇧A
+                  {shortcutLabel({ mod: true, shift: true, key: 'A' })}
                 </kbd>
               </TooltipContent>
             </Tooltip>
@@ -853,7 +859,7 @@ export function SessionTabs({
                 className="h-7 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0"
               />
               <span className="text-muted-foreground/70 shrink-0 text-[10px] tabular-nums">
-                ⇧⌘A
+                {shortcutLabel({ mod: true, shift: true, key: 'A' })}
               </span>
             </div>
             <div className="max-h-[32rem] overflow-y-auto overscroll-contain">
@@ -1010,6 +1016,7 @@ export function SessionTabs({
           </PopoverContent>
         </Popover>
       </div>
+      ) : null}
 
       {menu && isDraftAgentSessionId(menu.sessionId) ? (
         <TabContextMenuShell

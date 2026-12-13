@@ -2577,21 +2577,54 @@ export class LocalAgentClient
 
   async listMessages(
     sessionId: string,
-    signal?: AbortSignal
+    signalOrOptions?:
+      | AbortSignal
+      | {
+          signal?: AbortSignal
+          tail?: number
+          before?: string
+          limit?: number
+        }
   ): Promise<AgentMessage[]> {
+    const options =
+      signalOrOptions &&
+      typeof signalOrOptions === 'object' &&
+      'aborted' in signalOrOptions
+        ? { signal: signalOrOptions }
+        : signalOrOptions
+    const params = new URLSearchParams()
+    if (options && 'before' in options && options.before) {
+      params.set('before', options.before)
+      if (options.limit) params.set('limit', String(options.limit))
+    } else if (options && 'tail' in options && options.tail) {
+      params.set('tail', String(options.tail))
+    }
+    const query = params.toString()
     const result = await this.request<{
       data: AgentMessage[]
       feedback?: Record<string, 'up' | 'down'>
-    }>(`/sessions/${encodeURIComponent(sessionId)}/messages`, { signal })
+    }>(
+      `/sessions/${encodeURIComponent(sessionId)}/messages${query ? `?${query}` : ''}`,
+      { signal: options && 'signal' in options ? options.signal : undefined }
+    )
     return result.data
   }
 
+  /**
+   * `exclude` leaves event types out. Opening a chat excludes
+   * `assistant.delta`: the streamed token chunks are most of the payload
+   * (17 MB on one chat) and only an export needs them.
+   */
   async listEventHistory(
     sessionId: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    options?: { exclude?: string[] }
   ): Promise<AgentEvent[]> {
+    const exclude = options?.exclude?.length
+      ? `?exclude=${encodeURIComponent(options.exclude.join(','))}`
+      : ''
     const result = await this.request<{ data: AgentEvent[] }>(
-      `/sessions/${encodeURIComponent(sessionId)}/events/history`,
+      `/sessions/${encodeURIComponent(sessionId)}/events/history${exclude}`,
       { signal }
     )
     return result.data

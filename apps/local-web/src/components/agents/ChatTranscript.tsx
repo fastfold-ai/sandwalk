@@ -12,10 +12,18 @@ import type {
 } from '@sandwalk/agent-ui-core'
 import { ArrowDown } from 'lucide-react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState
+} from 'react'
 
 import { AgentStatusText } from '@/components/agents/AgentStatusText'
 import { BuildPlanStatusCard } from '@/components/agents/BuildPlanStatusCard'
+import { ChatRowEnterContext } from '@/components/agents/chat-row-enter'
 import {
   buildChatTimelineItems,
   type ChatTimelineItem,
@@ -31,8 +39,13 @@ import { TodoListInline } from '@/components/agents/TodoListInline'
 import { type TranscriptTool } from '@/components/agents/ToolCard'
 import { type TranscriptEntry } from '@/components/agents/transcript'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { useChatHistoryWindow } from '@/hooks/useChatHistoryWindow'
+import {
+  CHAT_OLDER_PAGE,
+  CHAT_OPEN_TAIL,
+  useChatHistoryWindow
+} from '@/hooks/useChatHistoryWindow'
 import { useStableCallback } from '@/hooks/useStableCallback'
+import type { SessionChatState } from '@/lib/sessions'
 import { chatScrubberEnabled } from '@/lib/chat-scrubber'
 import { perfCount } from '@/lib/perf-probe'
 import { cn } from '@/lib/utils'
@@ -94,6 +107,10 @@ type ChatTranscriptProps = {
   mentionChats?: AgentSession[]
   /** Leave room at the end for a chip floating above the composer. */
   reserveFloatingChip?: boolean
+  patchChat?: (
+    sessionId: string,
+    updater: (prev: SessionChatState) => SessionChatState
+  ) => void
 }
 
 export function ChatTranscript({
@@ -131,7 +148,8 @@ export function ChatTranscript({
   mcpServers = EMPTY_MCP_SERVERS,
   workspaceFiles = EMPTY_WORKSPACE_FILES,
   mentionChats = EMPTY_MENTION_CHATS,
-  reserveFloatingChip = false
+  reserveFloatingChip = false,
+  patchChat
 }: ChatTranscriptProps) {
   perfCount('render.ChatTranscript')
   // Keep item object identity across rebuilds so memoized rows skip work;
@@ -145,6 +163,21 @@ export function ChatTranscript({
     previousItemsRef.current = next
     return next
   }, [conversationTimeline])
+  // Only a row that is new at the end of an already painted chat plays its
+  // entrance. Rows read this while they mount, in this same render.
+  const rowEnter = useRef({ current: false }).current
+  const paintedRef = useRef<{ populated: boolean; lastKey?: string }>({
+    populated: false
+  })
+  const lastItemKey = timelineItems.at(-1)?.key
+  rowEnter.current =
+    paintedRef.current.populated && lastItemKey !== paintedRef.current.lastKey
+  useLayoutEffect(() => {
+    paintedRef.current = {
+      populated: timelineItems.length > 0,
+      lastKey: lastItemKey
+    }
+  })
   const stableToggleToolRunExpanded = useStableCallback(onToggleToolRunExpanded)
   const stableOpenFile = useStableCallback(onOpenFile)
   const stableBuildPlan = useStableCallback(onBuildPlan)
@@ -201,11 +234,74 @@ export function ChatTranscript({
     }
   }, [chatScrollRef, sessionId, conversationTimeline])
 
-  const { shown: shownItems, jumpToTurn } = useChatHistoryWindow({
+  const olderRef = useRef({
+    sessionId: null as string | null,
+    complete: false,
+    sawMessages: false,
+    loading: false
+  })
+  const [olderComplete, setOlderComplete] = useState(false)
+  if (olderRef.current.sessionId !== sessionId) {
+    olderRef.current = {
+      sessionId,
+      complete: false,
+      sawMessages: false,
+      loading: false
+    }
+    if (olderComplete) setOlderComplete(false)
+  }
+  if (
+    !olderRef.current.sawMessages &&
+    !olderRef.current.loading &&
+    messages.length > 0
+  ) {
+    olderRef.current.sawMessages = true
+    const complete = messages.length < CHAT_OPEN_TAIL
+    olderRef.current.complete = complete
+    if (complete !== olderComplete) setOlderComplete(complete)
+  }
+  const requestOlder = useStableCallback(() => {
+    const state = olderRef.current
+    if (!client || !sessionId || !patchChat || state.complete || state.loading) {
+      return
+    }
+    const oldestId = messages[0]?.id
+    if (!oldestId) {
+      state.complete = true
+      setOlderComplete(true)
+      return
+    }
+    state.loading = true
+    void client
+      .listMessages(sessionId, { before: oldestId, limit: CHAT_OLDER_PAGE })
+      .then(page => {
+        if (olderRef.current.sessionId !== sessionId) return
+        const complete = page.length < CHAT_OLDER_PAGE
+        olderRef.current.complete = complete
+        setOlderComplete(complete)
+        patchChat(sessionId, prev => {
+          if (prev.messages[0]?.id !== oldestId) return prev
+          const seen = new Set(prev.messages.map(message => message.id))
+          const older = page.filter(message => !seen.has(message.id))
+          if (older.length === 0) return prev
+          return { ...prev, messages: [...older, ...prev.messages] }
+        })
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (olderRef.current.sessionId === sessionId) {
+          olderRef.current.loading = false
+        }
+      })
+  })
+  const hasMoreAbove = !olderComplete && messages.length >= CHAT_OPEN_TAIL
+  const { shown: shownItems, hasMore, jumpToTurn } = useChatHistoryWindow({
     items: timelineItems,
     enabled: chatScrubberEnabled(messages.length),
     sessionId,
-    scrollRef: chatScrollRef
+    scrollRef: chatScrollRef,
+    hasMoreAbove,
+    onNeedOlder: requestOlder
   })
 
   return (
@@ -232,6 +328,15 @@ export function ChatTranscript({
         data-transcript=""
       >
         <div className="mx-auto flex w-full max-w-[44rem] flex-col px-5 py-6">
+          {hasMore ? (
+            <p
+              className="text-muted-foreground py-3 text-center text-xs"
+              data-chat-older=""
+            >
+              Earlier messages
+            </p>
+          ) : null}
+          <ChatRowEnterContext.Provider value={rowEnter}>
           <div
             className="mb-4 flex min-w-0 flex-1 flex-col gap-y-2 empty:hidden"
             data-chat-rows=""
@@ -346,6 +451,7 @@ export function ChatTranscript({
               </div>
             ) : null}
           </div>
+          </ChatRowEnterContext.Provider>
           <div
             ref={chatEndRef}
             aria-hidden

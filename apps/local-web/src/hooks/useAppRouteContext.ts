@@ -82,11 +82,11 @@ export function usePrefetchSessionMessages(
       if (isSessionGroupId(id)) return
       if (chatBySessionIdRef.current[id]?.messagesLoaded) return
       try {
-        const history = await client.listMessages(id, signal)
+        const tail = await client.listMessages(id, { tail: 32, signal })
         if (signal?.aborted) return
         patchChat(id, prev => ({
           ...prev,
-          messages: history,
+          messages: tail,
           messagesLoaded: true
         }))
       } catch (cause: unknown) {

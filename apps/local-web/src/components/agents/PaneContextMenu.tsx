@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { useTerminalsStore } from '@/lib/terminals-store'
 
 import type { PaneContextMenuDetail } from './ChatTilingContainer'
@@ -70,7 +71,11 @@ export function PaneContextMenu() {
           <TabContextItem
             icon={<X />}
             label="Close pane"
-            trailing={<span className="text-[11px] tabular-nums">⌘W</span>}
+            trailing={
+              <span className="text-[11px] tabular-nums">
+                {shortcutLabel({ mod: true, key: 'W' })}
+              </span>
+            }
             onClick={() => {
               state.handlers.onClose?.()
               setState(null)

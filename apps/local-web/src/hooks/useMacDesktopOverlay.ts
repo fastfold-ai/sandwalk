@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
 import {
+  isDesktopGlass,
   isMacDesktopOverlay,
   isTauri,
   listenWindowFullscreen,
@@ -30,22 +31,28 @@ const FULLSCREEN_CLASS = 'sandwalk-mac-fullscreen'
  */
 export function useMacDesktopOverlay() {
   const [overlay, setOverlay] = useState(() => isMacDesktopOverlay())
+  const [glass, setGlass] = useState(() => isDesktopGlass())
 
   useEffect(() => {
     const apply = () => {
-      const next =
+      const internals = typeof (globalThis as { __TAURI_INTERNALS__?: unknown })
+        .__TAURI_INTERNALS__ !== 'undefined'
+      const mac =
         isMacDesktopOverlay() ||
         (isTauri() && platformOS() === 'macos') ||
         // WKWebView / Tauri 2 sometimes exposes internals before __TAURI__.
-        (typeof (globalThis as { __TAURI_INTERNALS__?: unknown })
-          .__TAURI_INTERNALS__ !== 'undefined' &&
-          platformOS() === 'macos')
-      setOverlay(next)
+        (internals && platformOS() === 'macos')
+      // Windows has no overlay caption. Glass is Mica/Acrylic, and the
+      // page has to stay translucent or the effect is hidden.
+      const win =
+        platformOS() === 'windows' && (isTauri() || internals || isDesktopGlass())
+      setOverlay(mac)
+      setGlass(mac || win)
       document.documentElement.dataset.platform = platformOS()
-      document.documentElement.classList.toggle(OVERLAY_CLASS, next)
-      document.documentElement.classList.toggle(GLASS_CLASS, next)
+      document.documentElement.classList.toggle(OVERLAY_CLASS, mac)
+      document.documentElement.classList.toggle(GLASS_CLASS, mac || win)
       // Assume focused until the native shell reports otherwise.
-      if (next && getStoredLiquidGlass()) {
+      if ((mac || win) && getStoredLiquidGlass()) {
         document.documentElement.classList.add(GLASS_ACTIVE_CLASS)
       } else {
         document.documentElement.classList.remove(GLASS_ACTIVE_CLASS)
@@ -61,7 +68,7 @@ export function useMacDesktopOverlay() {
   }, [])
 
   useEffect(() => {
-    if (!overlay) {
+    if (!glass) {
       document.documentElement.classList.remove(FULLSCREEN_CLASS)
       document.documentElement.classList.remove(GLASS_ACTIVE_CLASS)
       return
@@ -113,7 +120,7 @@ export function useMacDesktopOverlay() {
       window.removeEventListener('resize', sync)
       document.documentElement.classList.remove(FULLSCREEN_CLASS)
     }
-  }, [overlay])
+  }, [glass])
 
   return overlay
 }

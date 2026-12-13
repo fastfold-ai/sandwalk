@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn } from '@/lib/utils'
 
 export const PLUS_MENU_OPEN_EVENT = 'sandwalk:open-plus-menu'
@@ -69,7 +70,7 @@ export const EMPTY_START_TIPS = [
   'Local models stay on this machine. Cloud models use your provider key.',
   'The ring next to Send is input usage. Compact it when the window fills up.',
   '@ mentions a file from the workspace.',
-  '⌘D splits the current pane to the right.',
+  `${shortcutLabel({ mod: true, key: 'D' })} splits the current pane to the right.`,
   'Pin a chat to keep it at the front of the list.'
 ]
 
@@ -119,7 +120,7 @@ export function EmptyStartActions({
     onPlan
       ? {
           label: 'Plan',
-          hint: '⇧Tab',
+          hint: shortcutLabel({ shift: true, key: 'Tab' }),
           onClick: onPlan
         }
       : null,

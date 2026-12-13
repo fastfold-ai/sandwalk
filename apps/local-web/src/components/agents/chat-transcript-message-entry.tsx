@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { type Dispatch, type SetStateAction, useEffect, useRef, useState } from 'react'
 
+import { useRowEnterClass } from '@/components/agents/chat-row-enter'
 import { ConnectorMessageCard } from '@/components/agents/ConnectorMessageCard'
 import { MarkdownContent } from '@/components/agents/MarkdownContent'
 import { ResponseImages } from '@/components/agents/message-file-preview'
@@ -26,6 +27,7 @@ import {
   PopoverTrigger
 } from '@/components/ui/popover'
 import { copyText } from '@/lib/clipboard'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { perfCount } from '@/lib/perf-probe'
 import {
   downloadMarkdown,
@@ -87,6 +89,7 @@ export function ChatTranscriptMessageEntry({
   tools?: TranscriptTool[]
 }) {
   perfCount('render.MessageEntry')
+  const rowEnter = useRowEnterClass()
   const message = entry.message
   const isUser = message.role === 'user'
   const isAssistant = message.role === 'assistant'
@@ -127,7 +130,8 @@ export function ChatTranscriptMessageEntry({
     <div
       data-chat-turn={isUser ? message.id : undefined}
       className={cn(
-        'fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] duration-150',
+        rowEnter,
+        'mx-auto w-full max-w-[44rem]',
         isUser ? 'flex justify-end px-2' : ''
       )}
     >
@@ -185,7 +189,7 @@ export function ChatTranscriptMessageEntry({
               className="bg-foreground text-background rounded-md px-3 py-1 text-xs font-medium disabled:opacity-50"
               disabled={!draft.trim()}
               onClick={submitEdit}
-              title="Send as a new message (⌘↩)"
+              title={`Send as a new message (${shortcutLabel({ mod: true, key: 'Enter' })})`}
             >
               {runActive ? 'Stop & send' : 'Send'}
             </button>

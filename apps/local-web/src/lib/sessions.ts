@@ -81,7 +81,9 @@ export function emptySessionChatState(): SessionChatState {
 }
 
 export function relativeTime(value: string) {
-  const elapsed = Math.max(0, Date.now() - new Date(value).getTime())
+  const then = new Date(value).getTime()
+  if (Number.isNaN(then)) return ''
+  const elapsed = Math.max(0, Date.now() - then)
   const minutes = Math.floor(elapsed / 60_000)
   if (minutes < 1) return 'now'
   if (minutes < 60) return `${minutes}m`

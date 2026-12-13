@@ -9,6 +9,7 @@ import type {
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { type Dispatch, memo, type SetStateAction } from 'react'
 
+import { useRowEnterClass } from '@/components/agents/chat-row-enter'
 import { ChatTranscriptMessageEntry } from '@/components/agents/chat-transcript-message-entry'
 import { type ChatTimelineItem } from '@/components/agents/chat-transcript-timeline'
 import { CreatedPlanCard } from '@/components/agents/CreatedPlanCard'
@@ -20,6 +21,7 @@ import {
   TOOL_RUN_VISIBLE_COUNT
 } from '@/components/agents/transcript'
 import { perfCount } from '@/lib/perf-probe'
+import { cn } from '@/lib/utils'
 
 type TimelineItemProps = {
   timelineItem: ChatTimelineItem
@@ -75,6 +77,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
   onResendMessage
 }: TimelineItemProps) {
   perfCount('render.TimelineItem')
+  const rowEnter = useRowEnterClass()
   const hiddenPlans =
     hiddenPlanPaths instanceof Set
       ? hiddenPlanPaths
@@ -117,7 +120,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
         {visibleTools.map(tool => (
           <div
             key={tool.id}
-            className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
+            className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
           >
             <ToolCard tool={tool} isRunning={runActive} onStop={onInterrupt} />
           </div>
@@ -138,7 +141,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
     return (
       <div
         key={timelineItem.key}
-        className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
+        className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
       >
         <ReasoningGhost
           id={entry.message.id}
@@ -153,7 +156,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
     return (
       <div
         key={timelineItem.key}
-        className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
+        className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
       >
         <ToolCard tool={entry.tool} isRunning={runActive} onStop={onInterrupt} />
       </div>
@@ -164,7 +167,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
     return (
       <div
         key={timelineItem.key}
-        className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
+        className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
       >
         <TodoListInline todos={entry.todos} className="mt-1" />
       </div>
@@ -178,7 +181,7 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
     return (
       <div
         key={timelineItem.key}
-        className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
+        className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
       >
         <CreatedPlanCard
           plan={entry.plan}

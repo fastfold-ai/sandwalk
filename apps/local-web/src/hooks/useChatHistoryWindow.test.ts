@@ -1,5 +1,5 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   CHAT_CHUNK,
@@ -21,11 +21,29 @@ function mount(sessionId: string, enabled = true) {
 }
 
 describe('useChatHistoryWindow', () => {
-  it('shows the newest rows first, then fills in the history', async () => {
+  it('keeps the newest rows until the user asks for older ones', () => {
     const { result } = mount('first-open')
     expect(result.current.shown).toEqual(items.slice(-CHAT_TAIL))
-    await waitFor(() => expect(result.current.shown).toHaveLength(items.length))
-    expect(result.current.shown).toEqual(items)
+    expect(result.current.hasMore).toBe(true)
+    act(() => result.current.revealOlder())
+    expect(result.current.shown).toEqual(items.slice(-(CHAT_TAIL + CHAT_CHUNK)))
+  })
+
+  it('asks for rows that are not loaded yet', () => {
+    const onNeedOlder = vi.fn()
+    const { result } = renderHook(() =>
+      useChatHistoryWindow({
+        items: items.slice(-CHAT_TAIL),
+        enabled: true,
+        sessionId: 'tail-only',
+        scrollRef,
+        hasMoreAbove: true,
+        onNeedOlder
+      })
+    )
+    act(() => result.current.revealOlder())
+    expect(onNeedOlder).toHaveBeenCalledOnce()
+    expect(result.current.hasMore).toBe(true)
   })
 
   it('mounts a short chat whole', () => {
@@ -40,9 +58,10 @@ describe('useChatHistoryWindow', () => {
     expect(mount('scrolled-up').result.current.shown).toHaveLength(CHAT_TAIL)
   })
 
-  it('starts over from the newest rows when the chat changes', async () => {
+  it('starts over from the newest rows when the chat changes', () => {
     const { result, rerender } = mount('chat-a')
-    await waitFor(() => expect(result.current.shown).toHaveLength(items.length))
+    act(() => result.current.revealOlder())
+    expect(result.current.shown.length).toBeGreaterThan(CHAT_TAIL)
     rerender({ sessionId: 'chat-b', enabled: true })
     expect(result.current.shown).toHaveLength(CHAT_TAIL)
   })

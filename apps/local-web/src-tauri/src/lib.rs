@@ -476,6 +476,11 @@ fn start_window_drag(window: tauri::WebviewWindow) -> bool {
     window.start_dragging().is_ok()
 }
 
+#[tauri::command]
+fn minimize_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
 /// Double-click title bar — same as native macOS zoom/maximize toggle.
 #[tauri::command]
 fn toggle_maximize(window: tauri::WebviewWindow) -> Result<bool, String> {
@@ -1220,6 +1225,7 @@ pub fn run() {
             lan_scan::desktop_scan_lan_servers,
             lan_scan::desktop_local_hostname,
             start_window_drag,
+            minimize_window,
             toggle_maximize,
             window_is_fullscreen,
             open_external_url,

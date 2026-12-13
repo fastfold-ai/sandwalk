@@ -201,6 +201,21 @@ export const startWindowDrag = () => invoke<boolean>('start_window_drag')
 /** Double-click title bar — toggle maximized (native macOS behavior). */
 export const toggleMaximize = () => invoke<boolean>('toggle_maximize')
 
+/** Windows caption buttons. macOS keeps the traffic lights. */
+export const minimizeWindow = () => invoke<void>('minimize_window')
+export const closeWindow = () => invoke<void>('desktop_close_current_window')
+
+/** Desktop window whose page background must stay translucent for native glass. */
+export const isDesktopGlass = (): boolean => {
+  const os = platformOS()
+  if (os !== 'macos' && os !== 'windows') return false
+  if (isAboutDesktopWindow()) return false
+  const injected = (globalThis as { __SANDWALK_PLATFORM__?: unknown })
+    .__SANDWALK_PLATFORM__
+  if (injected === os) return true
+  return isTauri()
+}
+
 /** Native window fullscreen (not browser Fullscreen API). */
 export const windowIsFullscreen = () => invoke<boolean>('window_is_fullscreen')
 

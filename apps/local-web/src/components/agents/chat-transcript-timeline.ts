@@ -51,6 +51,19 @@ export function groupConsecutiveSameNameTools(
 }
 
 /**
+ * The timeline is rebuilt from scratch on every change, so entries are new
+ * objects each time. Two entries are the same row when every field is.
+ */
+function sameEntry(a: TranscriptEntry, b: TranscriptEntry): boolean {
+  if (a === b) return true
+  const left = a as Record<string, unknown>
+  const right = b as Record<string, unknown>
+  const keys = Object.keys(left)
+  if (keys.length !== Object.keys(right).length) return false
+  return keys.every(key => Object.is(left[key], right[key]))
+}
+
+/**
  * Return `prev`'s item object wherever `next` is structurally identical, so
  * `memo(ChatTranscriptTimelineItem)` sees a stable prop and skips the render.
  * A streaming token only touches `liveDelta`; tool/todo events rebuild the
@@ -71,13 +84,14 @@ export function reuseTimelineItems(
     }
     let same = false
     if (item.kind === 'entry' && before.kind === 'entry') {
-      same = before.entry === item.entry
+      same = sameEntry(before.entry, item.entry)
     } else if (item.kind === 'tool_run' && before.kind === 'tool_run') {
       same =
         before.tools.length === item.tools.length &&
         before.tools.every((tool, i) => tool === item.tools[i])
     }
     if (!same || prev[index] !== before) reusedAll = false
+    // Older rows loaded above shift every index; the rows are still reused.
     return same ? before : item
   })
   return reusedAll ? prev : merged

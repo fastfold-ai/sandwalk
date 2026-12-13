@@ -37,6 +37,21 @@
   display: none;
 }
 
+/* One tab has nothing to scroll into, so the edge fade just slices the tab. */
+.sandwalk-tab-strip-main.sandwalk-tab-strip-single {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
+/*
+ * Windows has no overlay caption. The mac fade was drawn for the traffic
+ * lights, so leave the tabs solid there.
+ */
+html:not(.sandwalk-mac-overlay) .sandwalk-tab-strip-main {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+
 
 
 /* ── Strip inner (holds every tab, flex row) ──────────────────────────── */
@@ -143,7 +158,20 @@ html.sandwalk-mac-glass.sandwalk-mac-glass-active.dark .sandwalk-chrome-tabs {
 }
 
 .sandwalk-chrome-tabs .chrome-tab[data-active='true'] {
-  --tab-fill: hsl(var(--background));
+  /* Opaque chip. A transparent fill moves with the chat scrolling behind it. */
+  --tab-fill: #e2e2e6;
+}
+
+.dark .sandwalk-chrome-tabs .chrome-tab[data-active='true'] {
+  --tab-fill: #2c2c30;
+}
+
+.sandwalk-chrome-tabs .chrome-tab:not([data-active='true']) .chrome-tab-content {
+  color: hsl(var(--foreground) / 0.55);
+}
+
+.sandwalk-chrome-tabs .chrome-tab[data-active='true'] .chrome-tab-content {
+  color: hsl(var(--foreground));
 }
 
 .sandwalk-chrome-tabs
