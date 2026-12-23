@@ -56,6 +56,13 @@ class AgentSession(ApiModel):
     client_surface: ClientSurface = "unknown"
     snoozed: bool = False
     automation_id: str | None = None
+    # Coding-agent binding. Null driver means the built-in chat runtime.
+    driver: str | None = None
+    runtime_mode: str | None = None
+    workspace_mode: str | None = None
+    worktree_path: str | None = None
+    branch: str | None = None
+    base_branch: str | None = None
     last_message_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

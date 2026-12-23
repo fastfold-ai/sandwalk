@@ -22,6 +22,7 @@ import { toast } from 'sonner'
 
 import { AgentComposerSlot } from '@/components/agents/AgentComposerSlot'
 import { ChatTilingContainer } from '@/components/agents/ChatTilingContainer'
+import { CodingChrome } from '@/components/agents/coding/CodingChrome'
 import { fileChipToken } from '@/components/agents/composer-parts'
 import { SessionPanelRail } from '@/components/agents/session-panel-rail'
 import { useSessionSiteAutoPreview } from '@/components/agents/sites/use-session-site-auto-preview'
@@ -900,6 +901,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
           ) : (
           <main className="relative flex h-full min-w-0 flex-col">
             {panelRail}
+            <CodingChrome client={client} session={session} />
             <SessionChatBody
             client={client}
             navigate={navigate}

@@ -1,0 +1,3 @@
+{"type":"item","id":"cmd-1","kind":"command","status":"completed","title":"List files","command":"ls","output":"README.md\nsrc\n"}
+{"type":"item","id":"file-1","kind":"file_change","status":"completed","title":"Edit README.md","path":"README.md","diff":"@@ -1 +1,2 @@\n # Demo\n+Added by the coding agent.\n"}
+{"type":"item","id":"msg-1","kind":"message","status":"completed","text":"Listed the project and updated the README."}

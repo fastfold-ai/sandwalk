@@ -401,6 +401,16 @@ def apply_migrations(connection: sqlite3.Connection) -> None:
         )
     if "automation_id" not in session_columns_latest:
         connection.execute("ALTER TABLE sessions ADD COLUMN automation_id TEXT")
+    for column in (
+        "driver",
+        "runtime_mode",
+        "workspace_mode",
+        "worktree_path",
+        "branch",
+        "base_branch",
+    ):
+        if column not in session_columns_latest:
+            connection.execute(f"ALTER TABLE sessions ADD COLUMN {column} TEXT")
 
     connection.executescript(
         """

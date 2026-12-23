@@ -235,3 +235,39 @@ class SessionCreateMixin:
             updated_at=session.updated_at,
         )
         return session
+
+    def update_session_coding(
+        self,
+        session_id: str,
+        *,
+        driver: str | None = None,
+        runtime_mode: str | None = None,
+        workspace_mode: str | None = None,
+        worktree_path: str | None = None,
+        branch: str | None = None,
+        base_branch: str | None = None,
+        model: str | None = None,
+    ) -> None:
+        fields: dict[str, str | None] = {}
+        if driver is not None:
+            fields["driver"] = driver
+        if runtime_mode is not None:
+            fields["runtime_mode"] = runtime_mode
+        if workspace_mode is not None:
+            fields["workspace_mode"] = workspace_mode
+        if worktree_path is not None or workspace_mode == "local":
+            fields["worktree_path"] = worktree_path
+        if branch is not None or workspace_mode == "local":
+            fields["branch"] = branch
+        if base_branch is not None:
+            fields["base_branch"] = base_branch
+        if model is not None:
+            fields["model"] = model
+        if not fields:
+            return
+        assignments = ", ".join(f"{key} = ?" for key in fields)
+        with self._write_lock, self._connect() as connection:
+            connection.execute(
+                f"UPDATE sessions SET {assignments}, updated_at = ? WHERE id = ?",
+                [*fields.values(), utc_now().isoformat(), session_id],
+            )

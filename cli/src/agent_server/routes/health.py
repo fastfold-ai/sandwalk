@@ -10,6 +10,7 @@ import platform
 from fastapi import FastAPI, HTTPException, Response
 
 from _version import __version__
+from agent.coding_agents.flag import coding_features_enabled
 from agent_server.app_deps import AppDeps
 from agent_server.models import (
     Capabilities,
@@ -55,6 +56,7 @@ def register_health_routes(app: FastAPI, deps: AppDeps) -> None:
                 mcp=True,
                 terminal=True,
                 event_mux=True,
+                coding_features=coding_features_enabled(),
             ),
         )
 

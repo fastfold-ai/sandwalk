@@ -96,6 +96,14 @@ class _LifecycleMixin:
                         extra={"session_id": session_id},
                     )
 
+        try:
+            from agent.coding_agents.runtime import interrupt_coding_turn
+
+            loop = asyncio.get_running_loop()
+            loop.create_task(interrupt_coding_turn(session_id))
+        except RuntimeError:
+            pass
+
         task = self._active_runs.get(session_id)
         cancelled = False
         if task is not None and not task.done():
@@ -194,6 +202,10 @@ class _LifecycleMixin:
 
         session = self.ensure_workspace(session_id)
 
+        from agent.coding_agents.runtime import session_uses_coding_driver
+
+        coding_turn = session_uses_coding_driver(session)
+
         user_message = self.store.add_message(
             session_id=session_id, role="user", content=text, source=source
         )
@@ -209,13 +221,24 @@ class _LifecycleMixin:
         # Chat runs stay on the uvicorn loop. Bench sessions hop to the
         # dedicated bench sidecar so LLM work does not occupy API threads.
         def _start_task() -> None:
-            task = asyncio.create_task(
-                self._execute_run(
+            if coding_turn:
+                from agent.coding_agents.runtime import run_coding_turn
+
+                coro = run_coding_turn(
+                    store=self.store,
+                    session_id=session_id,
+                    run_id=run_id,
+                    content=text,
+                )
+            else:
+                coro = self._execute_run(
                     session_id=session_id,
                     run_id=run_id,
                     content=text,
                     workspace_path=session.workspace_path,
-                ),
+                )
+            task = asyncio.create_task(
+                coro,
                 name=f"fastfold-run-{run_id}",
             )
             self._active_runs[session_id] = task

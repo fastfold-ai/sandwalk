@@ -18,6 +18,7 @@ class Capabilities(ApiModel):
     terminal: bool = False
     event_mux: bool = True
     execution_backends: list[str] = Field(default_factory=lambda: ["local"])
+    coding_features: bool = False
 
 
 class HealthResponse(ApiModel):

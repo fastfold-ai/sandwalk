@@ -20,6 +20,7 @@ export type BackendCapabilities = {
   terminal: boolean
   eventMux?: boolean
   executionBackends: string[]
+  codingFeatures?: boolean
 }
 
 export type BackendHealth = {
@@ -628,6 +629,13 @@ export type AgentSession = {
   snoozed?: boolean
   /** Bound automation ID when scheduled in-thread. */
   automationId?: string | null
+  /** Coding driver bound to this thread, when coding features are on. */
+  driver?: string | null
+  runtimeMode?: string | null
+  workspaceMode?: string | null
+  worktreePath?: string | null
+  branch?: string | null
+  baseBranch?: string | null
   lastMessageAt: string | null
   createdAt: string
   updatedAt: string

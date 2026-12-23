@@ -1,0 +1,3 @@
+{"type":"approval","id":"appr-1","itemId":"cmd-2","kind":"command","command":"rm -rf build","reason":"needs approval"}
+{"type":"item","id":"cmd-2","kind":"command","status":"completed","title":"Remove build","command":"rm -rf build","output":""}
+{"type":"item","id":"msg-2","kind":"message","status":"completed","text":"Removed the build directory."}

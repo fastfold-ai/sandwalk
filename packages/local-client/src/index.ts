@@ -4966,4 +4966,136 @@ export class LocalAgentClient
       signal
     })
   }
+
+  codingFeatures(signal?: AbortSignal): Promise<{ enabled: boolean; drivers: string[] }> {
+    return this.request('/coding-agents', { signal })
+  }
+
+  codingDriverStatus(
+    driverId: string,
+    signal?: AbortSignal
+  ): Promise<{
+    status: {
+      driver: string
+      installed: boolean
+      signedIn: boolean
+      planLabel?: string | null
+      email?: string | null
+    }
+    limits: Array<{ label: string; usedPercent?: number | null; resetsAt?: string | null }>
+    models: Array<{ id: string; label: string; options?: unknown[] }>
+  }> {
+    return this.request(`/coding-agents/${encodeURIComponent(driverId)}/status`, { signal })
+  }
+
+  bindCodingDriver(
+    sessionId: string,
+    input: {
+      driver: string
+      runtimeMode?: string
+      workspaceMode?: string
+      baseBranch?: string | null
+      model?: string | null
+    },
+    signal?: AbortSignal
+  ): Promise<AgentSession> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/coding`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+      signal
+    })
+  }
+
+  resolveCodingApproval(
+    sessionId: string,
+    input: { approvalId: string; decision: string },
+    signal?: AbortSignal
+  ): Promise<{ accepted: boolean }> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/coding/approvals`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input),
+      signal
+    })
+  }
+
+  gitStatus(sessionId: string, signal?: AbortSignal): Promise<{
+    branch: string | null
+    dirty: boolean
+    ahead: number
+    behind: number
+    files: Array<{ code: string; path: string }>
+  }> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/status`, { signal })
+  }
+
+  gitDiff(
+    sessionId: string,
+    scope: string,
+    runId?: string | null,
+    signal?: AbortSignal
+  ): Promise<{ diff: string; scope: string }> {
+    const params = new URLSearchParams({ scope })
+    if (runId) params.set('runId', runId)
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/git/diff?${params.toString()}`,
+      { signal }
+    )
+  }
+
+  gitCommit(
+    sessionId: string,
+    message: string,
+    signal?: AbortSignal
+  ): Promise<{ sha: string }> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/commit`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message }),
+      signal
+    })
+  }
+
+  gitPush(sessionId: string, signal?: AbortSignal): Promise<{ output: string }> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/push`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+      signal
+    })
+  }
+
+  gitBranches(sessionId: string, signal?: AbortSignal): Promise<{ branches: string[] }> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/branches`, { signal })
+  }
+
+  gitSwitchBranch(
+    sessionId: string,
+    name: string,
+    create = false,
+    signal?: AbortSignal
+  ): Promise<unknown> {
+    return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/branch`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, create }),
+      signal
+    })
+  }
+
+  previewServers(signal?: AbortSignal): Promise<{
+    servers: Array<{ port: number; pid: number; command: string; url: string }>
+  }> {
+    return this.request('/preview/servers', { signal })
+  }
+
+  stopPreviewServer(pid: number, signal?: AbortSignal): Promise<{ stopped: boolean }> {
+    return this.request('/preview/servers/stop', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ pid }),
+      signal
+    })
+  }
 }

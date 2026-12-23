@@ -80,6 +80,12 @@ def session_from_row(row: sqlite3.Row) -> AgentSession:
         client_surface=surface,  # type: ignore[arg-type]
         snoozed=bool(row["snoozed"]) if "snoozed" in keys else False,
         automation_id=(row["automation_id"] if "automation_id" in keys else None),
+        driver=(row["driver"] if "driver" in keys else None),
+        runtime_mode=(row["runtime_mode"] if "runtime_mode" in keys else None),
+        workspace_mode=(row["workspace_mode"] if "workspace_mode" in keys else None),
+        worktree_path=(row["worktree_path"] if "worktree_path" in keys else None),
+        branch=(row["branch"] if "branch" in keys else None),
+        base_branch=(row["base_branch"] if "base_branch" in keys else None),
         last_message_at=(
             datetime.fromisoformat(row["last_message_at"])
             if row["last_message_at"]
