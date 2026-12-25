@@ -7,7 +7,8 @@ import {
 } from '@/components/ui/popover'
 import {
   type ComposerModelOption,
-  formatReasoningEffortLabel
+  formatReasoningEffortLabel,
+  REASONING_EFFORT_HINTS
 } from '@/lib/composer-models'
 import { cn } from '@/lib/utils'
 
@@ -54,7 +55,7 @@ export function ComposerModelEffortMenu({
         side="right"
         align="start"
         sideOffset={10}
-        className="z-[90] w-44 overflow-hidden p-0"
+        className="z-[90] w-60 overflow-hidden p-0"
         onOpenAutoFocus={event => event.preventDefault()}
         onCloseAutoFocus={event => event.preventDefault()}
       >
@@ -79,8 +80,15 @@ export function ComposerModelEffortMenu({
                   })
                 }}
               >
-                <span className="truncate">
-                  {formatReasoningEffortLabel(level)}
+                <span className="min-w-0">
+                  <span className="block truncate">
+                    {formatReasoningEffortLabel(level)}
+                  </span>
+                  {REASONING_EFFORT_HINTS[level] ? (
+                    <span className="text-muted-foreground block truncate text-[11px]">
+                      {REASONING_EFFORT_HINTS[level]}
+                    </span>
+                  ) : null}
                 </span>
                 {active ? (
                   <Check className="text-foreground ml-auto size-4 shrink-0" />

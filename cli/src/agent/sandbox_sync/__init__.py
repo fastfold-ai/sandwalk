@@ -17,7 +17,13 @@ from .paths import (
     should_skip_path,
 )
 from .pull import list_remote_files, pull_tree
-from .push import ensure_remote_directories, push_paths, push_tree, seed_skills
+from .push import (
+    ensure_remote_directories,
+    push_changed,
+    push_paths,
+    push_tree,
+    seed_skills,
+)
 
 __all__ = [
     "SKILLS_REMOTE_ROOT",
@@ -29,6 +35,7 @@ __all__ = [
     "local_rel_from_remote",
     "pull_tree",
     "push_paths",
+    "push_changed",
     "push_tree",
     "remote_workspace_path",
     "seed_skills",

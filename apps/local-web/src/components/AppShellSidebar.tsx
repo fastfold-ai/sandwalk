@@ -34,6 +34,7 @@ export type AppShellSidebarProps = {
   logoutSession: () => void | Promise<void>
   refreshCloudUserName: () => void | Promise<void>
   health: BackendHealth | null
+  client: LocalAgentClient
   backendUrl: string
   projects: AgentProject[]
   activeProjectId: string | null
@@ -125,6 +126,7 @@ export type AppShellSidebarProps = {
 }
 
 export function AppShellSidebar({
+  client,
   sidebarPanelRef,
   isDashboard,
   dashboardSection,
@@ -237,6 +239,7 @@ export function AppShellSidebar({
           />
         ) : (
           <AgentSessionSidebar
+            client={client}
             projects={projects}
             activeProjectId={activeProjectId}
             sections={sections}

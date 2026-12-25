@@ -1,5 +1,5 @@
 import { Check, KeyRound } from 'lucide-react'
-import { type ReactNode, createContext, useContext } from 'react'
+import { createContext, type ReactNode, useContext } from 'react'
 
 import { RowHint } from '@/components/agents/models-view/ProviderSummaryCard'
 

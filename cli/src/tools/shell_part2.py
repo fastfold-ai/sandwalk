@@ -22,6 +22,7 @@ from tools.shell_part1 import (
         "command": "Shell command to execute",
         "working_dir": "Directory to run the command in (optional; absolute path preferred)",
         "timeout": "Timeout in seconds (default 30, max 300)",
+        "background": "Run in the background and keep the process alive (dev servers).",
     },
     usage_guide=(
         "Use for host CLI / skill scripts (e.g. python3 …/create_job.py). "
@@ -34,7 +35,13 @@ from tools.shell_part1 import (
         "credentials (do not paste secret values into the chat)."
     ),
 )
-def shell_run(command: str, working_dir: str = None, timeout: int = 30, **kwargs) -> dict:
+def shell_run(
+    command: str,
+    working_dir: str = None,
+    timeout: int = 30,
+    background: bool = False,
+    **kwargs,
+) -> dict:
     """Run a shell command and return stdout/stderr."""
     # Refresh Integrations → process env so skill scripts see current keys
     # (and SANDWALK_* path helpers) even if config changed after serve start.
@@ -97,6 +104,21 @@ def shell_run(command: str, working_dir: str = None, timeout: int = 30, **kwargs
             }
 
     try:
+        from agent_server.agent_command_terminals import run_agent_command
+
+        live = run_agent_command(
+            session=kwargs.get("_session"),
+            command=command,
+            cwd=str(cwd),
+            timeout=timeout,
+            background=_as_background(background),
+        )
+    except Exception:
+        live = None
+    if live is not None:
+        return _result_from_live(command, live)
+
+    try:
         result = subprocess.run(
             run_args,
             shell=use_shell,
@@ -152,3 +174,51 @@ def shell_run(command: str, working_dir: str = None, timeout: int = 30, **kwargs
     if local_paths:
         out["local_paths"] = local_paths
     return out
+
+
+def _as_background(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _result_from_live(command: str, live: dict) -> dict:
+    stdout = str(live.get("stdout") or "")
+    if live.get("error") == "timeout":
+        return {
+            "summary": f"Command timed out: {command[:80]}",
+            "error": "timeout",
+            "exit_code": -1,
+            "stdout": stdout,
+            "stderr": "",
+            "command": command,
+            "terminal_id": live.get("terminal_id"),
+        }
+    if live.get("background"):
+        preview = stdout.strip()[:200] if stdout.strip() else "(started)"
+        state = "still running" if live.get("running") else "finished"
+        return {
+            "summary": f"Background command {state}: {preview}",
+            "exit_code": live.get("exit_code"),
+            "stdout": stdout,
+            "stderr": "",
+            "command": command,
+            "terminal_id": live.get("terminal_id"),
+            "background": True,
+        }
+    exit_code = live.get("exit_code")
+    if exit_code is None:
+        exit_code = 0
+    preview = stdout.strip()[:200] if stdout.strip() else "(no output)"
+    if exit_code == 0:
+        summary = f"Command succeeded (exit 0): {preview}"
+    else:
+        summary = f"Command failed (exit {exit_code}): {preview}"
+    return {
+        "summary": summary,
+        "exit_code": exit_code,
+        "stdout": stdout,
+        "stderr": "",
+        "command": command,
+        "terminal_id": live.get("terminal_id"),
+    }

@@ -8,7 +8,15 @@ import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
-const DropdownMenu = DropdownMenuPrimitive.Root
+// Tauri's webview can drop the outside click that a modal menu needs to
+// dismiss. A stuck modal also sets body pointer-events to none, which
+// freezes the rest of the window. Default menus to non-modal.
+const DropdownMenu = ({
+  modal = false,
+  ...props
+}: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) => (
+  <DropdownMenuPrimitive.Root modal={modal} {...props} />
+)
 
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
 

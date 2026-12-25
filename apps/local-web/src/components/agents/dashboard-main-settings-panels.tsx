@@ -26,8 +26,8 @@ import { ChatGPTSignInCard } from './models-view/ChatGPTSignInCard'
 import { ClaudeSubscriptionCard } from './models-view/ClaudeSubscriptionCard'
 import { CursorSubscriptionCard } from './models-view/CursorSubscriptionCard'
 import { GoogleSubscriptionCard } from './models-view/GoogleSubscriptionCard'
-import { OpenCodeConnectCard } from './models-view/OpenCodeConnectCard'
 import { GrokSubscriptionCard } from './models-view/GrokSubscriptionCard'
+import { OpenCodeConnectCard } from './models-view/OpenCodeConnectCard'
 
 export function DashboardMainSettingsPanels(props: DashboardMainViewsProps) {
   const {

@@ -9,16 +9,22 @@ type LiveToolStackProps = {
   tools: TranscriptTool[]
   runActive: boolean
   onInterrupt?: () => void
+  onOpenFile?: (path: string) => void
+  sessionId?: string | null
 }
 
 function LiveToolGroup({
   tools,
   runActive,
-  onInterrupt
+  onInterrupt,
+  onOpenFile,
+  sessionId
 }: {
   tools: TranscriptTool[]
   runActive: boolean
   onInterrupt?: () => void
+  onOpenFile?: (path: string) => void
+  sessionId?: string | null
 }) {
   const [expanded, setExpanded] = useState(false)
   const pendingCount = tools.filter(tool => tool.status === 'pending').length
@@ -57,7 +63,13 @@ function LiveToolGroup({
           key={`active-${tool.id}`}
           className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
         >
-          <ToolCard tool={tool} isRunning={runActive} onStop={onInterrupt} />
+          <ToolCard
+            tool={tool}
+            isRunning={runActive}
+            onStop={onInterrupt}
+            onOpenFile={onOpenFile}
+            sessionId={sessionId}
+          />
         </div>
       ))}
     </div>
@@ -68,7 +80,9 @@ function LiveToolGroup({
 export function LiveToolStack({
   tools,
   runActive,
-  onInterrupt
+  onInterrupt,
+  onOpenFile,
+  sessionId
 }: LiveToolStackProps) {
   const groups = useMemo(
     () => groupConsecutiveSameNameTools(tools),
@@ -85,6 +99,8 @@ export function LiveToolStack({
               tools={group}
               runActive={runActive}
               onInterrupt={onInterrupt}
+              onOpenFile={onOpenFile}
+              sessionId={sessionId}
             />
           )
         }
@@ -93,7 +109,13 @@ export function LiveToolStack({
             key={`active-${group.id}`}
             className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150"
           >
-            <ToolCard tool={group} isRunning={runActive} onStop={onInterrupt} />
+            <ToolCard
+              tool={group}
+              isRunning={runActive}
+              onStop={onInterrupt}
+              onOpenFile={onOpenFile}
+              sessionId={sessionId}
+            />
           </div>
         )
       })}

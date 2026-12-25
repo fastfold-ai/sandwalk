@@ -22,4 +22,15 @@ describe('getFileIcon', () => {
     expect(getFileIcon('archive.xyz')).toBe('vscode-icons:default-file')
     expect(getFileIcon('noext')).toBe('vscode-icons:default-file')
   })
+
+  it('prefers the filename icon Cursor would show', () => {
+    expect(getFileIcon('next.config.ts')).toBe('vscode-icons:file-type-next')
+    expect(getFileIcon('tsconfig.json')).toBe('vscode-icons:file-type-tsconfig')
+    expect(getFileIcon('pnpm-lock.yaml')).toBe('vscode-icons:file-type-pnpm')
+    expect(getFileIcon('favicon.ico')).toBe('vscode-icons:file-type-favicon')
+    expect(getFileIcon('.gitignore')).toBe('vscode-icons:file-type-git')
+    expect(getFileIcon('src/app/layout.tsx')).toBe(
+      'vscode-icons:file-type-reactts'
+    )
+  })
 })

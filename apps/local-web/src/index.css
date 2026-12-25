@@ -1686,6 +1686,25 @@ html.sandwalk-mac-glass.sandwalk-mac-glass-active .chrome-tabs-bottom-bar {
   display: none !important;
 }
 
+/* Set by lib/motion-stall-guard.ts when the webview's animation clock has
+   stopped in a focused window. Animations and transitions would stay on
+   their first frame: menus open at opacity 0, closed menus stay mounted,
+   and hover-only controls never fade in. Apply end states directly. */
+html.sandwalk-motion-stalled *,
+html.sandwalk-motion-stalled *::before,
+html.sandwalk-motion-stalled *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+html.sandwalk-motion-stalled
+  [data-radix-popper-content-wrapper]
+  > [data-state='closed'],
+html.sandwalk-motion-stalled [data-radix-menu-content][data-state='closed'] {
+  display: none !important;
+  pointer-events: none !important;
+}
+
 .sandwalk-chrome-tabs .sandwalk-tab-label-host {
   position: relative;
   z-index: 2;

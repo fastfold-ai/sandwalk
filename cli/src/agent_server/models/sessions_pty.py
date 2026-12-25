@@ -18,6 +18,7 @@ class PtySessionInfo(ApiModel):
     rows: int = 24
     pid: int
     status: Literal["running", "exited"] = "running"
+    exit_code: int | None = None
     # Coding-agent CLI detected in the foreground, if any.
     agent: PtyAgentKind | None = None
     agent_cwd: str | None = None

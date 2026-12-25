@@ -12,11 +12,13 @@ import { cn } from '@/lib/utils'
 
 export function ComposerFileChip({
   path,
+  line,
   kind = 'file',
   onOpenFile,
   onRemove
 }: {
   path: string
+  line?: number
   kind?: 'file' | 'directory'
   onOpenFile?: (path: string) => void
   onRemove: () => void
@@ -24,24 +26,27 @@ export function ComposerFileChip({
   const isFolder = kind === 'directory' || mentionPathIsDirectory(path)
   const name = mentionDisplayName(path)
   const openPath = path.replace(/\/+$/u, '') || path
+  const openTarget = line && line > 0 ? `${openPath}#L${line}` : openPath
   return (
     <span className="bg-muted/50 border-border/70 inline-flex max-w-full select-none items-center gap-0.5 rounded-full border px-1.5 py-0 align-middle text-xs leading-5">
       {isFolder ? (
         <Folder className="text-muted-foreground size-3.5 shrink-0" />
       ) : (
-        <Icon
-          icon={getFileIcon(name)}
-          className="text-muted-foreground size-3.5 shrink-0"
-        />
+        <Icon icon={getFileIcon(name)} className="size-3.5 shrink-0" />
       )}
       <button
         type="button"
-        className="text-foreground max-w-[180px] truncate hover:underline"
-        title={`Open @${openPath}`}
-        onClick={() => onOpenFile?.(openPath)}
+        className="text-primary max-w-[180px] truncate hover:underline"
+        title={line ? `Open ${openPath} line ${line}` : `Open @${openPath}`}
+        onClick={() => onOpenFile?.(openTarget)}
       >
-        @{name}
+        {line ? name : `@${name}`}
         {isFolder ? '/' : ''}
+        {line ? (
+          <span className="text-muted-foreground ml-1 font-normal">
+            L{line}
+          </span>
+        ) : null}
       </button>
       <button
         type="button"
@@ -176,7 +181,10 @@ export function ComposerChatChip({
   return (
     <span className="bg-muted/50 border-border/70 inline-flex max-w-full select-none items-center gap-0.5 rounded-full border px-1.5 py-0 align-middle text-xs leading-5">
       <MessageSquare className="text-muted-foreground size-3.5 shrink-0" />
-      <span className="text-foreground max-w-[180px] truncate" title={sessionId}>
+      <span
+        className="text-foreground max-w-[180px] truncate"
+        title={sessionId}
+      >
         #{label}
       </span>
       {onRemove ? (

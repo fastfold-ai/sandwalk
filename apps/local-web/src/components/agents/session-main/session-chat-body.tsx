@@ -19,6 +19,9 @@ import type { NavigateFunction } from 'react-router-dom'
 import { AgentComposerSlot } from '@/components/agents/AgentComposerSlot'
 import { AuraIconPulse } from '@/components/agents/AuraIconPulse'
 import { ChatTranscript } from '@/components/agents/ChatTranscript'
+import { AgentTerminalsChip } from '@/components/agents/coding/AgentTerminalsChip'
+import { DraftRepositoryControls } from '@/components/agents/coding/DraftRepositoryControls'
+import { ThreadFooter } from '@/components/agents/coding/ThreadFooter'
 import { sandboxChipVisible } from '@/components/agents/composer/sandbox-utils'
 import {
   EmptyStartActions,
@@ -30,9 +33,12 @@ import { DetailPageSkeleton } from '@/components/agents/PageSkeletons'
 import { ProjectPicker } from '@/components/agents/ProjectPicker'
 import { type TranscriptTool } from '@/components/agents/ToolCard'
 import { type TranscriptEntry } from '@/components/agents/transcript'
+import { useCodingFeatures } from '@/hooks/useCodingFeatures'
+import { agentTerminalsForChat } from '@/lib/agent-terminals'
 import { perfCount } from '@/lib/perf-probe'
 import { startPlanBuild } from '@/lib/plan-build'
 import { type SessionChatState } from '@/lib/sessions'
+import { useTerminalsStore } from '@/lib/terminals-store'
 import { cn } from '@/lib/utils'
 
 const InspectView = lazy(() =>
@@ -98,6 +104,8 @@ export type SessionChatBodyProps = {
    * y el transcript reserva padding-bottom = altura medida del composer.
    */
   splitMode?: { focused: boolean }
+  /** Opens the Changes panel. With it, a coding chat shows its footer row. */
+  onOpenDiff?: () => void
 }
 
 export function SessionChatBody({
@@ -142,10 +150,15 @@ export function SessionChatBody({
   setFilesPanelCollapsed,
   setPendingOpenPath,
   error,
-  splitMode
+  splitMode,
+  onOpenDiff
 }: SessionChatBodyProps) {
   perfCount('render.SessionChatBody')
+  const codingEnabled = useCodingFeatures(client)
   const isSplit = Boolean(splitMode)
+  const showThreadFooter = Boolean(codingEnabled && session && onOpenDiff)
+  const terminals = useTerminalsStore(state => state.terminals)
+  const chatAgentTerminals = agentTerminalsForChat(terminals, sessionId)
   const splitFocused = splitMode?.focused ?? false
   // Altura medida del composer embedded — el transcript la usa como
   // padding-bottom para que el último mensaje no quede detrás de la barra.
@@ -419,16 +432,9 @@ export function SessionChatBody({
           >
             <AgentComposerSlot
               {...agentComposerSlotProps}
-              embedded
-              /*
-               * Solo el panel focused del split autoenfoca su composer. Si
-               * los N paneles compitieran por el foco al montar, el último
-               * en autoenfocarse dispararía `onFocusCapture` del panel
-               * padre en `ChatTilingContainer`, llamando `onFocusChat` con
-               * el chatId equivocado — pisando la selección que el usuario
-               * hizo desde el sidebar (o desde otro punto).
-               */
-              autoFocus={splitFocused}
+              // Before the first message the "Run on" picker chooses and
+              // configures the sandbox, so the + menu leaves it out.
+              hideSandboxMenu={codingEnabled && !session}
             />
           </div>
         ) : (
@@ -443,7 +449,11 @@ export function SessionChatBody({
               flexGrow: showEmptyChrome ? 1 : 0,
               flexShrink: 0,
               flexBasis: 'auto',
-              paddingBottom: showEmptyChrome ? '5rem' : '1.5rem',
+              paddingBottom: showEmptyChrome
+                ? '5rem'
+                : showThreadFooter
+                  ? '0.5rem'
+                  : '1.5rem',
               paddingTop: showEmptyChrome ? 0 : '0.5rem'
             }}
           >
@@ -458,7 +468,7 @@ export function SessionChatBody({
               )}
             >
               <AuraIconPulse className="text-muted-foreground/70 mb-6 h-12 w-12" />
-              <div className="mb-2 flex w-full items-center px-1">
+              <div className="mb-2 flex w-full flex-wrap items-center gap-x-2 px-1">
                 <ProjectPicker
                   projects={projects}
                   value={session?.projectId ?? activeProjectId}
@@ -473,9 +483,46 @@ export function SessionChatBody({
                     else selectAllProjects()
                   }}
                 />
+                {/* A repository can only be picked before the chat exists. */}
+                {!session ? (
+                  <DraftRepositoryControls
+                    client={client}
+                    provider={
+                      agentComposerSlotProps.runtimeSettings?.provider ?? null
+                    }
+                  />
+                ) : null}
               </div>
             </div>
-            <AgentComposerSlot {...agentComposerSlotProps} />
+            <AgentComposerSlot
+              {...agentComposerSlotProps}
+              // Before the first message the "Run on" picker chooses and
+              // configures the sandbox, so the + menu leaves it out.
+              hideSandboxMenu={codingEnabled && !session}
+            />
+            {sessionId && chatAgentTerminals.length > 0 ? (
+              <AgentTerminalsChip
+                className="mt-1.5"
+                sessionId={sessionId}
+                terminals={chatAgentTerminals}
+              />
+            ) : null}
+            {showThreadFooter && session && onOpenDiff ? (
+              <ThreadFooter
+                className="mt-1.5 px-1"
+                client={client}
+                session={session}
+                provider={
+                  session.provider ??
+                  agentComposerSlotProps.runtimeSettings?.provider ??
+                  null
+                }
+                sandboxStatus={agentComposerSlotProps.sessionSandboxStatus}
+                sandboxBusy={agentComposerSlotProps.sessionSandboxPhase !== 'idle'}
+                onOpenDiff={onOpenDiff}
+                onSelectSandbox={agentComposerSlotProps.selectSessionSandboxBackend}
+              />
+            ) : null}
             {showEmptyChrome ? (
               <EmptyStartActions
                 className="mt-4"
@@ -485,7 +532,12 @@ export function SessionChatBody({
                     : () => requestPlanMode(true)
                 }
                 onSkills={() => openPlusMenu('skills')}
-                onSandbox={() => openPlusMenu('sandbox')}
+                // The "Run on" picker above already offers the sandbox.
+                onSandbox={
+                  codingEnabled && !session
+                    ? undefined
+                    : () => openPlusMenu('sandbox')
+                }
               />
             ) : null}
           </div>

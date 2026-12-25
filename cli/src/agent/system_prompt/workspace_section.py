@@ -2,7 +2,16 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from .text_blocks import _compute_environment_section
+
+
+def _is_git_checkout(workspace: str) -> bool:
+    try:
+        return (Path(workspace).expanduser() / ".git").exists()
+    except OSError:
+        return False
 
 
 def build_workspace_section(
@@ -51,6 +60,17 @@ def build_workspace_section(
                 "do not browse `/`, `$HOME`, or `/tmp`. Prefer the literal path over "
                 "`$SANDWALK_SESSION_WORKSPACE/...` (an empty var expands to `/artifacts/...`).\n"
             )
+
+    if workspace and modal_on and _is_git_checkout(workspace):
+        # The sandbox gets the files, not the repository: `.git` and anything
+        # git ignores stay on the host. Say so, or `git` in the sandbox fails
+        # with "not a git repository" and the model wastes turns on it.
+        parts.append(
+            "- This folder is a **git repository** on the host. The Modal copy has "
+            "no `.git` and no git-ignored files (`.env`, build output). Run "
+            f"`git` with host tools in `{workspace}`, never inside Modal. Files "
+            "changed in Modal are copied back to the host after the run.\n"
+        )
 
     if compact:
         backend = "Modal" if modal_on else "Built-in host"

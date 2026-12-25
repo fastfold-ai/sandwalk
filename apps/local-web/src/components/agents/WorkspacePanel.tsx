@@ -1,6 +1,10 @@
 import type { LocalAgentClient } from '@sandwalk/agent-local-client'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 
 import { ArtifactsBrowser } from './ArtifactsBrowser'
+import { BrowserPanel } from './browser/BrowserPanel'
+import { RepositoryFileTree } from './RepositoryFileTree'
 import { SitePreviewPanel } from './SitePreviewPanel'
 import { useWorkspacePanel } from './workspace/use-workspace-panel'
 import { WorkspaceFileBrowserContextMenu } from './workspace/workspace-file-browser-context-menu'
@@ -28,6 +32,7 @@ export function WorkspacePanel({
   onNewFiles,
   onTogglePanel,
   panelView = 'files',
+  browserEnabled = false,
   siteId = null
 }: {
   client: LocalAgentClient
@@ -46,8 +51,21 @@ export function WorkspacePanel({
   ) => void
   onTogglePanel?: () => void
   panelView?: 'files' | 'preview'
+  /** Show the general browser instead of the site-only preview. */
+  browserEnabled?: boolean
   siteId?: string | null
 }) {
+  const [fullscreen, setFullscreen] = useState(false)
+  useEffect(() => {
+    if (!fullscreen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [fullscreen])
+  const repositoryName =
+    workspacePath?.split(/[\\/]/).filter(Boolean).at(-1) ?? null
   const workspace = useWorkspacePanel({
     client,
     sessionId,
@@ -60,42 +78,10 @@ export function WorkspacePanel({
   })
 
   const browser = (
-    <ArtifactsBrowser
-      client={client}
-      sessionId={sessionId}
-      groups={workspace.groups}
-      totalCount={workspace.filteredFiles.length}
-      query={workspace.query}
-      viewMode={workspace.viewMode}
-      expandedGroups={workspace.expandedGroups}
-      expandedDirs={workspace.expandedDirs}
+    <RepositoryFileTree
+      files={workspace.files}
       activePath={workspace.activePath}
-      workspacePath={workspacePath}
-      empty={
-        workspace.artifactFiles.length === 0 && workspace.groups.length === 0
-      }
-      onQueryChange={workspace.setQuery}
-      onViewModeChange={workspace.setViewMode}
-      onToggleGroup={id =>
-        workspace.setExpandedGroups(current => ({
-          ...current,
-          [id]: !(current[id] ?? true)
-        }))
-      }
-      onToggleDir={path =>
-        workspace.setExpandedDirs(current => ({
-          ...current,
-          [path]: !current[path]
-        }))
-      }
-      onExpandedDirsChange={workspace.setExpandedDirs}
       onOpenFile={file => void workspace.openFile(file)}
-      onDownloadAll={workspace.downloadAll}
-      onUpload={() => workspace.uploadRef.current?.click()}
-      onNewFile={() => workspace.openPathDialog('file')}
-      onNewFolder={() => workspace.openPathDialog('folder')}
-      onRefresh={() => void workspace.refresh()}
-      refreshing={workspace.refreshing}
       onFileContextMenu={(file, x, y) =>
         workspace.setFileBrowserMenu({
           path: file.path,
@@ -112,6 +98,7 @@ export function WorkspacePanel({
       tabs={workspace.tabs}
       filesTabActive={workspace.filesTabActive}
       activePath={workspace.activePath}
+      revealLine={workspace.revealLine}
       active={workspace.active}
       openingPath={workspace.openingPath}
       renameFilePath={workspace.renameFilePath}
@@ -126,13 +113,15 @@ export function WorkspacePanel({
       renameFileInputRef={workspace.renameFileInputRef}
       renameFileIgnoreBlurRef={workspace.renameFileIgnoreBlurRef}
       browser={browser}
+      repositoryName={repositoryName}
+      fullscreen={fullscreen}
       client={client}
       sessionId={sessionId}
       onTogglePanel={onTogglePanel}
       onSelectFilesTab={workspace.selectFilesTab}
       onSelectFileTab={workspace.selectFileTab}
       onCloseTab={workspace.closeTab}
-      onOpenModal={() => workspace.setModalOpen(true)}
+      onOpenModal={() => setFullscreen(current => !current)}
       onFileTabContextMenu={(path, x, y) =>
         workspace.setFileTabMenu({ path, x, y })
       }
@@ -145,7 +134,8 @@ export function WorkspacePanel({
       onSave={() => void workspace.save()}
       onReload={workspace.reloadActiveFile}
       onDownload={() => {
-        if (workspace.activePath) workspace.downloadFileTab(workspace.activePath)
+        if (workspace.activePath)
+          workspace.downloadFileTab(workspace.activePath)
       }}
       onAddToChat={onAddToChat}
       onBuildPlan={onBuildPlan}
@@ -154,7 +144,16 @@ export function WorkspacePanel({
   )
 
   const main =
-    panelView === 'preview' ? (
+    panelView === 'preview' && browserEnabled ? (
+      <BrowserPanel
+        client={client}
+        sessionId={sessionId}
+        workspaceVersion={workspaceVersion}
+        runActive={runActive}
+        siteId={siteId}
+        onClose={onTogglePanel}
+      />
+    ) : panelView === 'preview' ? (
       <SitePreviewPanel
         client={client}
         sessionId={sessionId}
@@ -169,14 +168,70 @@ export function WorkspacePanel({
 
   return (
     <>
-      <aside className="sandwalk-glass-panel bg-card border-border relative z-20 mb-1.5 mr-1.5 flex h-[calc(100%-6px)] w-[calc(100%-6px)] min-w-0 flex-col overflow-hidden rounded-lg border">
-        {main}
-      </aside>
+      {fullscreen && panelView !== 'preview' ? (
+        createPortal(
+          <div className="bg-background fixed inset-0 z-[80] flex flex-col">
+            {filesColumn}
+          </div>,
+          document.body
+        )
+      ) : (
+        <aside className="sandwalk-glass-panel bg-card border-border relative z-20 mb-1.5 mr-1.5 flex h-[calc(100%-6px)] w-[calc(100%-6px)] min-w-0 flex-col overflow-hidden rounded-lg border">
+          {main}
+        </aside>
+      )}
 
       <WorkspaceArtifactsModal
         open={workspace.modalOpen}
         onOpenChange={workspace.setModalOpen}
-        browser={browser}
+        browser={
+          <ArtifactsBrowser
+            client={client}
+            sessionId={sessionId}
+            groups={workspace.groups}
+            totalCount={workspace.filteredFiles.length}
+            query={workspace.query}
+            viewMode={workspace.viewMode}
+            expandedGroups={workspace.expandedGroups}
+            expandedDirs={workspace.expandedDirs}
+            activePath={workspace.activePath}
+            workspacePath={workspacePath}
+            empty={
+              workspace.artifactFiles.length === 0 &&
+              workspace.groups.length === 0
+            }
+            onQueryChange={workspace.setQuery}
+            onViewModeChange={workspace.setViewMode}
+            onToggleGroup={id =>
+              workspace.setExpandedGroups(current => ({
+                ...current,
+                [id]: !(current[id] ?? true)
+              }))
+            }
+            onToggleDir={path =>
+              workspace.setExpandedDirs(current => ({
+                ...current,
+                [path]: !current[path]
+              }))
+            }
+            onExpandedDirsChange={workspace.setExpandedDirs}
+            onOpenFile={file => void workspace.openFile(file)}
+            onDownloadAll={workspace.downloadAll}
+            onUpload={() => workspace.uploadRef.current?.click()}
+            onNewFile={() => workspace.openPathDialog('file')}
+            onNewFolder={() => workspace.openPathDialog('folder')}
+            onRefresh={() => void workspace.refresh()}
+            refreshing={workspace.refreshing}
+            onFileContextMenu={(file, x, y) =>
+              workspace.setFileBrowserMenu({
+                path: file.path,
+                x,
+                y,
+                type: file.type === 'directory' ? 'directory' : 'file'
+              })
+            }
+          />
+        }
         activeTab={workspace.activeTab}
         openingPath={workspace.openingPath}
         activePath={workspace.activePath}
@@ -208,9 +263,8 @@ export function WorkspacePanel({
         path={workspace.deleteFilePath}
         busy={workspace.deleteFileBusy}
         isDirectory={
-          workspace.files.find(
-            item => item.path === workspace.deleteFilePath
-          )?.type === 'directory'
+          workspace.files.find(item => item.path === workspace.deleteFilePath)
+            ?.type === 'directory'
         }
         onClose={() => workspace.setDeleteFilePath(null)}
         onConfirm={() => void workspace.submitDeleteFile()}

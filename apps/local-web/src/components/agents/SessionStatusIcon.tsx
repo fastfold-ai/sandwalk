@@ -1,5 +1,5 @@
 import type { AgentSession } from '@sandwalk/agent-ui-core'
-import { CircleCheck, Loader, ShieldAlert } from 'lucide-react'
+import { Loader, ShieldAlert } from 'lucide-react'
 
 export function SessionStatusIcon({ status }: { status: AgentSession['status'] }) {
   if (status === 'awaiting_approval') {
@@ -28,5 +28,15 @@ export function SessionStatusIcon({ status }: { status: AgentSession['status'] }
       <span className="size-3.5 shrink-0 rounded-full border border-amber-500" />
     )
   }
-  return <CircleCheck className="text-muted-foreground/70 size-3.5 shrink-0" />
+  // Idle is the common case, so it gets the quietest mark: a small dot in
+  // the same box as the other icons, which keeps titles aligned.
+  return (
+    <span
+      data-status-dot=""
+      className="grid size-3.5 shrink-0 place-items-center"
+      aria-hidden
+    >
+      <span className="bg-muted-foreground/45 size-1.5 rounded-full" />
+    </span>
+  )
 }

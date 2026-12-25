@@ -13,6 +13,7 @@ import { DesktopUpdateProvider } from './hooks/useDesktopUpdate.tsx'
 import { installBlockBrowserBackspace } from './lib/block-browser-backspace.ts'
 import { isDesktopGlass, isMacDesktopOverlay, platformOS } from './lib/desktop.ts'
 import { usesDesktopHashRouter } from './lib/desktop-spa-route.ts'
+import { installMotionStallGuard } from './lib/motion-stall-guard.ts'
 import { installPerfProbe } from './lib/perf-probe.ts'
 import {
   applyAccentColor,
@@ -47,6 +48,7 @@ applyUiFontSize(getStoredUiFontSize())
 applyAppFont(getStoredAppFont())
 watchSystemTheme()
 installBlockBrowserBackspace()
+installMotionStallGuard()
 
 document.documentElement.dataset.platform = platformOS()
 if (isMacDesktopOverlay()) {

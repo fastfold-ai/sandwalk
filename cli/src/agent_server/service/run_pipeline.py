@@ -87,6 +87,7 @@ class _RunPipelineMixin:
                 if last_stream_at
                 else "n/a",
             )
+            await asyncio.to_thread(self._checkpoint_builtin_turn, session_id, run_id)
             self._finish_run(session_id, run_id, summary, content)
             logger.info(
                 "[perf] run %s: completion events +%.3fs after agent return",
@@ -137,6 +138,29 @@ class _RunPipelineMixin:
                 event_type="run.failed",
                 payload={"error": "Agent run failed. Check the server logs for details."},
             )
+
+    def _checkpoint_builtin_turn(self, session_id: str, run_id: str) -> None:
+        """Snapshot a git checkout after a turn, so Changes can show the last turn.
+
+        Coding-agent turns already do this. Only chats in a repository pay
+        for it, and a failure never affects the run.
+        """
+        try:
+            from agent.coding_agents.flag import coding_features_enabled
+
+            if not coding_features_enabled():
+                return
+            session = self.store.get_session(session_id)
+            cwd = getattr(session, "worktree_path", None) or getattr(session, "workspace_path", None)
+            if not cwd:
+                return
+            from agent_server.git_service.checkpoints import capture_checkpoint
+            from agent_server.git_service.repo import GitRepo
+
+            if GitRepo(cwd).is_repo():
+                capture_checkpoint(cwd, session_id=session_id, run_id=run_id)
+        except Exception:  # noqa: BLE001
+            logger.debug("checkpoint capture skipped", exc_info=True)
 
     def _finish_run(self, session_id: str, run_id: str, summary: str, content: str) -> None:
         assistant_message = self.store.add_message(

@@ -7,7 +7,7 @@ import time
 
 from agent.sandbox_backend.handle import SandboxHandle
 from agent.sandbox_backend.provisioning import _seed_lock_for
-from agent.sandbox_sync import WORKSPACE_REMOTE_ROOT, push_tree
+from agent.sandbox_sync import WORKSPACE_REMOTE_ROOT, push_changed, push_tree
 
 logger = logging.getLogger(__name__)
 
@@ -28,12 +28,31 @@ def _seed_modal_workspace(handle: SandboxHandle) -> None:
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("Modal mkdir failed: %s", exc)
-            push_tree(target, handle.workspace_root)
+            push_tree(target, handle.workspace_root, manifest=handle.sync_manifest)
         except Exception as exc:  # noqa: BLE001
             # Mark seeded anyway so a failed/partial sync does not retry forever.
             logger.warning("Modal workspace sync failed: %s", exc)
         finally:
             handle.seeded = True
+
+
+def refresh_from_host(handle: SandboxHandle) -> int:
+    """Send a running sandbox the files changed on this machine since last sync.
+
+    Called before a turn on a sandbox that was seeded by an earlier turn.
+    Returns the number of files sent.
+    """
+    if handle.kind != "modal" or not handle.seeded:
+        return 0
+    with _seed_lock_for(handle.session_id):
+        target = getattr(handle.backend, "default", handle.backend)
+        try:
+            return push_changed(
+                target, handle.workspace_root, manifest=handle.sync_manifest
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Modal workspace refresh failed: %s", exc)
+            return 0
 
 
 def wait_until_seeded(

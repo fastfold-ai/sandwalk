@@ -42,7 +42,23 @@ _OPENAI_EFFORT_RANK = {
     "medium": 3,
     "high": 4,
     "xhigh": 5,
+    "max": 6,
+    # Modes, ranked with the effort they run at.
+    "ultra": 6,
 }
+
+
+def openai_api_reasoning_effort(model_id: str | None, effort: str) -> str:
+    """The ``reasoning.effort`` value sent for a picked effort or mode.
+
+    Ultra runs at the model's top effort (``max``).
+    """
+    raw = str(effort or "").strip().lower()
+    if raw == "ultra":
+        from agent.model_catalog.reasoning_support import openai_model_supports_max_effort
+
+        return "max" if openai_model_supports_max_effort(model_id) else "high"
+    return raw
 
 
 def clamp_openai_reasoning_effort(model_id: str | None, effort: str) -> str:
@@ -63,7 +79,8 @@ def effective_reasoning_effort(
     """Resolve stored effort + Fast toggle to the API reasoning_effort value."""
     if fast:
         return openai_reasoning_effort_floor(model_id)
-    return clamp_openai_reasoning_effort(model_id, normalize_reasoning_effort(effort))
+    picked = clamp_openai_reasoning_effort(model_id, normalize_reasoning_effort(effort))
+    return openai_api_reasoning_effort(model_id, picked)
 
 
 def effective_anthropic_effort(
@@ -77,6 +94,10 @@ def effective_anthropic_effort(
     raw = normalize_reasoning_effort(effort)
     if raw == "none":
         return "low"
+    if raw in {"xhigh", "max", "ultra"}:
+        # Anthropic's top level is ``max`` on models that have it; the
+        # request builder lowers it for models that stop at ``high``.
+        return "max"
     return raw
 
 
@@ -91,7 +112,7 @@ def effective_gemini_thinking_level(
     raw = normalize_reasoning_effort(effort)
     if raw in {"none", "low"}:
         return "low" if raw == "low" else "minimal"
-    if raw == "high":
+    if raw in {"high", "xhigh", "max", "ultra"}:
         return "high"
     return "medium"
 
@@ -115,6 +136,8 @@ def effective_xai_reasoning_effort(
     raw = normalize_reasoning_effort(effort)
     if raw == "none" and not allows_none:
         return "low"
+    if raw in {"xhigh", "max", "ultra"}:
+        return "high"
     return raw
 
 

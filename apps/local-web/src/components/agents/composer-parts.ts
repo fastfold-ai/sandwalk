@@ -2,7 +2,7 @@ import { findUrlRanges, rangeOverlapsUrl } from '@/lib/chat-urls'
 
 export type ComposerPart =
   | { type: 'text'; text: string }
-  | { type: 'file'; path: string }
+  | { type: 'file'; path: string; line?: number }
   | { type: 'skill'; name: string }
   | { type: 'mcp'; id: string; name: string }
   | { type: 'chat'; sessionId: string }
@@ -14,12 +14,9 @@ const TOKEN_RE =
  * Skill slash form requires a word boundary so URL paths like
  * `https://news.ycombinator.com/` are not treated as `/news`.
  */
-const FILE_MENTION_RE =
-  /(?:^|[\s(["'])(@[^\s]+)(?=[\s.,;:!?)\]"'`]|$)/g
-const SKILL_SLASH_RE =
-  /(?:^|[\s(["'])(\/[A-Za-z][\w-]*)(?=[\s.,;:!?)\]"'`]|$)/g
-const MCP_MENTION_RE =
-  /(?:^|[\s(["'])(mcp:[^\s]+)(?=[\s.,;:!?)\]"'`]|$)/g
+const FILE_MENTION_RE = /(?:^|[\s(["'])(@[^\s]+)(?=[\s.,;:!?)\]"'`]|$)/g
+const SKILL_SLASH_RE = /(?:^|[\s(["'])(\/[A-Za-z][\w-]*)(?=[\s.,;:!?)\]"'`]|$)/g
+const MCP_MENTION_RE = /(?:^|[\s(["'])(mcp:[^\s]+)(?=[\s.,;:!?)\]"'`]|$)/g
 
 /** Normalize a workspace mention path; directories keep a trailing `/`. */
 export function normalizeMentionPath(
@@ -37,16 +34,32 @@ export function normalizeMentionPath(
 
 export function fileChipToken(
   path: string,
-  kind?: 'file' | 'directory'
+  kind?: 'file' | 'directory',
+  line?: number
 ) {
-  return `⟦@:${normalizeMentionPath(path, kind)}⟧`
+  const normalized = normalizeMentionPath(path, kind)
+  const suffix =
+    kind !== 'directory' && line && line > 0 ? `#L${Math.floor(line)}` : ''
+  return `⟦@:${normalized}${suffix}⟧`
+}
+
+/** `src/agent/doctor.py#L10` → path and line. Other paths pass through. */
+export function splitFileLineRef(value: string): {
+  path: string
+  line?: number
+} {
+  const match = /^(.*)#L(\d+)$/.exec(value)
+  if (!match || !match[1]) return { path: value }
+  return { path: match[1], line: Number(match[2]) }
 }
 
 export function mentionPathIsDirectory(
   path: string,
   workspaceFiles?: Array<{ path: string; type: 'file' | 'directory' }>
 ): boolean {
-  const raw = String(path || '').trim().replace(/\\/g, '/')
+  const raw = String(path || '')
+    .trim()
+    .replace(/\\/g, '/')
   if (!raw) return false
   if (raw.endsWith('/')) return true
   if (!workspaceFiles?.length) return false
@@ -109,7 +122,12 @@ export function parseComposerParts(value: string): ComposerPart[] {
       parts.push({ type: 'text', text: value.slice(last, index) })
     }
     if (match[1] != null) {
-      parts.push({ type: 'file', path: match[1] })
+      const ref = splitFileLineRef(match[1])
+      parts.push(
+        ref.line
+          ? { type: 'file', path: ref.path, line: ref.line }
+          : { type: 'file', path: ref.path }
+      )
     } else if (match[2] != null) {
       parts.push({ type: 'skill', name: match[2] })
     } else if (match[3] != null) {
@@ -141,11 +159,22 @@ export function parseMessageParts(content: string): ComposerPart[] {
     const start = match.index ?? 0
     const end = start + match[0].length
     if (match[1] != null) {
-      hits.push({ start, end, part: { type: 'file', path: match[1] } })
+      const ref = splitFileLineRef(match[1])
+      hits.push({
+        start,
+        end,
+        part: ref.line
+          ? { type: 'file', path: ref.path, line: ref.line }
+          : { type: 'file', path: ref.path }
+      })
     } else if (match[2] != null) {
       hits.push({ start, end, part: { type: 'skill', name: match[2] } })
     } else if (match[3] != null) {
-      hits.push({ start, end, part: { type: 'mcp', ...parseMcpTokenPayload(match[3]) } })
+      hits.push({
+        start,
+        end,
+        part: { type: 'mcp', ...parseMcpTokenPayload(match[3]) }
+      })
     } else if (match[4] != null || match[5] != null) {
       hits.push({
         start,
@@ -219,7 +248,8 @@ export function serializeComposerParts(parts: ComposerPart[]): string {
   return parts
     .map(part => {
       if (part.type === 'text') return part.text
-      if (part.type === 'file') return fileChipToken(part.path)
+      if (part.type === 'file')
+        return fileChipToken(part.path, undefined, part.line)
       if (part.type === 'mcp') return mcpChipToken(part.id, part.name)
       if (part.type === 'chat') return chatChipToken(part.sessionId)
       return skillChipToken(part.name)
@@ -235,12 +265,12 @@ export function composerToMessage(value: string): string {
       part.type === 'text'
         ? part.text
         : part.type === 'file'
-          ? `@${part.path}`
+        ? `@${part.path}${part.line ? ` L${part.line}` : ''}`
         : part.type === 'mcp'
-            ? `mcp:${encodeURIComponent(part.name)}`
-            : part.type === 'chat'
-              ? chatChipToken(part.sessionId)
-              : `/${part.name}`
+        ? `mcp:${encodeURIComponent(part.name)}`
+        : part.type === 'chat'
+        ? chatChipToken(part.sessionId)
+        : `/${part.name}`
     if (!piece) continue
     if (out && !/\s$/.test(out) && !/^\s/.test(piece)) {
       out += ' '
@@ -274,8 +304,11 @@ export function removeComposerChipAt(value: string, chipIndex: number): string {
   return serializeComposerParts(merged)
 }
 
-export function chipTokenLength(part: Exclude<ComposerPart, { type: 'text' }>): number {
-  if (part.type === 'file') return fileChipToken(part.path).length
+export function chipTokenLength(
+  part: Exclude<ComposerPart, { type: 'text' }>
+): number {
+  if (part.type === 'file')
+    return fileChipToken(part.path, undefined, part.line).length
   if (part.type === 'mcp') return mcpChipToken(part.id, part.name).length
   if (part.type === 'chat') return chatChipToken(part.sessionId).length
   return skillChipToken(part.name).length
@@ -291,7 +324,8 @@ export function splitTextWithChatMentions(
   let last = 0
   for (const match of text.matchAll(re)) {
     const start = match.index ?? 0
-    if (start > last) parts.push({ type: 'text', text: text.slice(last, start) })
+    if (start > last)
+      parts.push({ type: 'text', text: text.slice(last, start) })
     parts.push({ type: 'chat', sessionId: match[1] || match[2] })
     last = start + match[0].length
   }

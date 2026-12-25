@@ -45,9 +45,9 @@ import {
   useChatHistoryWindow
 } from '@/hooks/useChatHistoryWindow'
 import { useStableCallback } from '@/hooks/useStableCallback'
-import type { SessionChatState } from '@/lib/sessions'
 import { chatScrubberEnabled } from '@/lib/chat-scrubber'
 import { perfCount } from '@/lib/perf-probe'
+import type { SessionChatState } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
 
 // Stable empty-array singletons for the ?= defaults below. A fresh `[]`
@@ -389,6 +389,8 @@ export function ChatTranscript({
               tools={activeRunTools}
               runActive={runActive}
               onInterrupt={onInterrupt}
+              onOpenFile={stableOpenFile}
+              sessionId={sessionId}
             />
             {pendingApproval && onSubmitApprovals ? (
               <div className="fade-in slide-in-from-bottom-1 animate-in mx-auto w-full max-w-[44rem] px-2 duration-150">

@@ -1,5 +1,4 @@
 import { OfflineBanner } from '@/components/app/OfflineBanner'
-import { WindowsCaptionButtons } from '@/components/WindowsCaptionButtons'
 import type { AppShellProps } from '@/components/app-shell-props'
 import { AppDialogs } from '@/components/AppDialogs'
 import { AppShellMain } from '@/components/AppShellMain'
@@ -8,6 +7,7 @@ import {
   ResizableHandle,
   ResizablePanelGroup
 } from '@/components/ui/resizable'
+import { WindowsCaptionButtons } from '@/components/WindowsCaptionButtons'
 import { SHELL_PANEL_GROUP_ID } from '@/hooks/useSidebarPixelWidth'
 import { SHELL_PANELS_AUTO_SAVE_ID } from '@/lib/app-storage'
 import { cn } from '@/lib/utils'
@@ -31,6 +31,7 @@ export function AppShell(props: AppShellProps) {
           className="sandwalk-shell-panels min-h-0 w-full flex-1 overflow-hidden"
         >
         <AppShellSidebar
+          client={props.client}
           sidebarPanelRef={props.sidebarPanelRef}
           isDashboard={props.isDashboard}
           dashboardSection={props.dashboardSection}

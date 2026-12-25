@@ -12,7 +12,7 @@ export function Tabs({
   items: Array<{ id: string; label: ReactNode }>
 }) {
   return (
-    <div className="flex items-center gap-1 border-b border-border/70 px-2 py-1" role="tablist">
+    <div className="flex items-center gap-0.5 py-1" role="tablist">
       {items.map(item => (
         <button
           key={item.id}

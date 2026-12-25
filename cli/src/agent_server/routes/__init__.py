@@ -14,6 +14,7 @@ from agent_server.routes.chatgpt_auth import register_chatgpt_auth_routes
 from agent_server.routes.claude_subscription import register_claude_subscription_routes
 from agent_server.routes.coding_agents import register_coding_agent_routes
 from agent_server.routes.connectors import register_connector_routes
+from agent_server.routes.continue_on import register_continue_on_routes
 from agent_server.routes.cursor_subscription import register_cursor_subscription_routes
 from agent_server.routes.dashboard_layout import register_dashboard_layout_routes
 from agent_server.routes.datasets_tools import register_dataset_tool_routes
@@ -42,6 +43,7 @@ from agent_server.routes.opencode_plan import register_opencode_plan_routes
 from agent_server.routes.preview import register_preview_routes
 from agent_server.routes.projects import register_project_routes
 from agent_server.routes.projects_coding import register_project_coding_routes
+from agent_server.routes.repositories import register_repository_routes
 from agent_server.routes.session_events_global import (
     register_session_events_global_routes,
 )
@@ -117,6 +119,8 @@ def register_all_routes(app: FastAPI, deps: AppDeps) -> None:
     register_github_routes(app, deps)
     register_preview_routes(app, deps)
     register_project_coding_routes(app, deps)
+    register_repository_routes(app, deps)
+    register_continue_on_routes(app, deps)
     register_workspace_item_routes(app, deps)
     register_session_event_routes(app, deps)
     register_session_events_global_routes(app, deps)

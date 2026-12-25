@@ -846,6 +846,10 @@ def test_build_deepagents_agent(monkeypatch, caplog):
     def _create(**kwargs):
         return {"kwargs": kwargs}
 
+    refreshed: list[object] = []
+    monkeypatch.setattr(
+        "agent.sandbox_backend.refresh_from_host", lambda handle: refreshed.append(handle) or 0
+    )
     monkeypatch.setattr("agent.sandbox_backend.resolve_deepagents_backend", _resolve)
     monkeypatch.setattr("agent.sandbox_backend.sandbox_backend_from_config", _from_config)
     monkeypatch.setattr("agent.sandbox_backend.wait_until_seeded", _wait)
@@ -949,6 +953,8 @@ def test_build_deepagents_agent(monkeypatch, caplog):
     assert backend_calls[0]["workspace_root"] == "/ws"
     assert backend_calls[0]["session_id"] == "sid"
     assert wait_box["calls"] == 2
+    # A sandbox seeded by an earlier turn gets this machine's newer files.
+    assert refreshed == [seeded]
     assert config_calls["n"] == 1
     assert backend_calls[2]["background_sync"] is False
     assert backend_calls[2]["backend_override"] is None

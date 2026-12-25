@@ -28,6 +28,7 @@ def build_openai_chat_model(config, *, temperature: float):
 
     from agent.config import Config
     from agent.model_catalog import (
+        clamp_effort_to_model,
         compatible_profile_supports_thinking,
         effective_reasoning_effort,
         effective_unsloth_enable_thinking,
@@ -100,7 +101,7 @@ def build_openai_chat_model(config, *, temperature: float):
         )
         kwargs["reasoning_effort"] = apply_effort_floor(
             effective_reasoning_effort(
-                effort=effort,
+                effort=clamp_effort_to_model("openai", model, effort),
                 fast=fast,
                 model_id=model,
             ),

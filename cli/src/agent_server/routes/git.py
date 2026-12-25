@@ -10,7 +10,12 @@ from pydantic import Field
 
 from agent.coding_agents.flag import coding_features_enabled
 from agent_server.app_deps import AppDeps
-from agent_server.git_service.checkpoints import diff_scope, revert_to_checkpoint
+from agent_server.git_service.checkpoints import (
+    commits_diff,
+    diff_scope,
+    list_commits,
+    revert_to_checkpoint,
+)
 from agent_server.git_service.repo import GitError, GitRepo
 from agent_server.git_service.worktrees import create_worktree, remove_worktree, rename_branch
 from agent_server.models.base import ApiModel
@@ -113,10 +118,11 @@ def register_git_routes(app: FastAPI, deps: AppDeps) -> None:
     @app.get("/v1/sessions/{session_id}/git/diff")
     async def git_diff(
         session_id: str,
-        scope: Literal["uncommitted", "branch", "turn", "latest-turn", "commits"] = Query(
-            default="uncommitted"
-        ),
+        scope: Literal[
+            "uncommitted", "staged", "unstaged", "branch", "all", "turn", "latest-turn", "commits"
+        ] = Query(default="uncommitted"),
         run_id: str | None = Query(default=None, alias="runId"),
+        shas: str | None = Query(default=None),
     ) -> dict[str, str]:
         _guard()
         session = await asyncio.to_thread(store.get_session, session_id)
@@ -125,6 +131,10 @@ def register_git_routes(app: FastAPI, deps: AppDeps) -> None:
         cwd = session.worktree_path or session.workspace_path
         if not cwd:
             raise HTTPException(status_code=400, detail="Session has no workspace folder.")
+        if scope == "commits":
+            chosen = [sha.strip() for sha in (shas or "").split(",") if sha.strip()]
+            text = await asyncio.to_thread(commits_diff, cwd, chosen)
+            return {"diff": text, "scope": scope}
         text = await asyncio.to_thread(
             diff_scope,
             cwd,
@@ -134,6 +144,19 @@ def register_git_routes(app: FastAPI, deps: AppDeps) -> None:
             base_branch=session.base_branch,
         )
         return {"diff": text, "scope": scope}
+
+    @app.get("/v1/sessions/{session_id}/git/commits")
+    async def git_commits(session_id: str) -> dict[str, Any]:
+        """Commits on this branch since it left its base, with line counts."""
+        _guard()
+        session = await asyncio.to_thread(store.get_session, session_id)
+        if session is None:
+            raise HTTPException(status_code=404, detail="Session not found.")
+        cwd = session.worktree_path or session.workspace_path
+        if not cwd:
+            raise HTTPException(status_code=400, detail="Session has no workspace folder.")
+        commits = await asyncio.to_thread(list_commits, cwd, base_branch=session.base_branch)
+        return {"commits": commits}
 
     @app.post("/v1/sessions/{session_id}/git/worktree")
     async def git_worktree(session_id: str, payload: WorktreeRequest) -> dict[str, Any]:

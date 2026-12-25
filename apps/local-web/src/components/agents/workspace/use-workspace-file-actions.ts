@@ -7,6 +7,7 @@ import {
 } from '@/lib/workspace-download'
 import { formatWorkspaceUploadError } from '@/lib/workspace-upload'
 
+import { splitFileLineRef } from '../composer-parts'
 import { normalizeFileContent } from '../workspace-utils'
 import {
   useWorkspaceFileOpenActions,
@@ -70,7 +71,10 @@ export function useWorkspaceFileActions(
     let clearTimer: number | undefined
     void (async () => {
       try {
-        const requested = openPathRequest.replace(/\\/g, '/')
+        const requestedRef = splitFileLineRef(
+          openPathRequest.replace(/\\/g, '/')
+        )
+        const requested = requestedRef.path
         const trimmed = requested.replace(/\/+$/, '')
         const list =
           state.files.length > 0
@@ -78,9 +82,7 @@ export function useWorkspaceFileActions(
             : await client.listFiles(sessionId)
         if (cancelled) return
         const match =
-          list.find(
-            file => file.type === 'file' && file.path === requested
-          ) ||
+          list.find(file => file.type === 'file' && file.path === requested) ||
           list.find(
             file =>
               file.type === 'file' &&
@@ -91,6 +93,7 @@ export function useWorkspaceFileActions(
           )
         if (match) {
           await open.openFile(match)
+          if (!cancelled) state.setRevealLine(requestedRef.line ?? null)
           return
         }
 
@@ -109,8 +112,7 @@ export function useWorkspaceFileActions(
           (trimmed.length > 0 &&
             list.some(
               file =>
-                file.path === trimmed ||
-                file.path.startsWith(`${trimmed}/`)
+                file.path === trimmed || file.path.startsWith(`${trimmed}/`)
             ))
         if (looksLikeDir || !trimmed) {
           setFilesTabActive(true)
@@ -149,6 +151,7 @@ export function useWorkspaceFileActions(
         setActivePath(normalized.path)
         setDraft(normalized.encoding === 'text' ? normalized.content : '')
         setFilesTabActive(false)
+        state.setRevealLine(requestedRef.line ?? null)
       } catch (cause) {
         if (!cancelled) {
           setFilesTabActive(true)
@@ -220,9 +223,7 @@ export function useWorkspaceFileActions(
           const replacement = next[Math.max(0, index - 1)] || null
           if (replacement) {
             setActivePath(replacement.path)
-            setDraft(
-              replacement.encoding === 'text' ? replacement.content : ''
-            )
+            setDraft(replacement.encoding === 'text' ? replacement.content : '')
           } else {
             setActivePath(null)
             setDraft('')
@@ -309,9 +310,7 @@ export function useWorkspaceFileActions(
         const replacement = next[0] || null
         if (replacement) {
           setActivePath(replacement.path)
-          setDraft(
-            replacement.encoding === 'text' ? replacement.content : ''
-          )
+          setDraft(replacement.encoding === 'text' ? replacement.content : '')
           setFilesTabActive(false)
         } else {
           setActivePath(null)
@@ -427,9 +426,7 @@ export function useWorkspaceFileActions(
       closeRenameDialog()
       await refresh()
     } catch (error) {
-      setStatus(
-        error instanceof Error ? error.message : 'Failed to rename'
-      )
+      setStatus(error instanceof Error ? error.message : 'Failed to rename')
     } finally {
       setRenameDialogBusy(false)
     }
@@ -450,6 +447,7 @@ export function useWorkspaceFileActions(
       setFilesTabActive(false)
       setActivePath(tab.path)
       setDraft(tab.encoding === 'text' ? tab.content : '')
+      state.setRevealLine(null)
     })()
   }
 

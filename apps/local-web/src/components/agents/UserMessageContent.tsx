@@ -1,6 +1,10 @@
 import { Icon } from '@iconify/react'
 import type { LocalAgentClient } from '@sandwalk/agent-local-client'
-import type { AgentSession, McpServer, WorkspaceFile } from '@sandwalk/agent-ui-core'
+import type {
+  AgentSession,
+  McpServer,
+  WorkspaceFile
+} from '@sandwalk/agent-ui-core'
 import { Folder, Plug } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 
@@ -21,7 +25,8 @@ import {
 } from '@/components/agents/message-file-preview'
 import {
   type SkillIconSkill,
-  SkillMentionChip} from '@/components/agents/SkillMentionChip'
+  SkillMentionChip
+} from '@/components/agents/SkillMentionChip'
 import { WorkspaceFileChip } from '@/components/agents/WorkspaceFileChip'
 import { splitTextWithUrls } from '@/lib/chat-urls'
 import { getFileIcon } from '@/lib/file-icons'
@@ -156,6 +161,8 @@ export function UserMessageContent({
       const isFolder = mentionPathIsDirectory(part.path, workspaceFiles)
       const name = mentionDisplayName(part.path)
       const openPath = part.path.replace(/\/+$/u, '') || part.path
+      const openTarget =
+        part.line && part.line > 0 ? `${openPath}#L${part.line}` : openPath
       const chipClass =
         'bg-card border-border/70 inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 align-middle text-xs'
       const chipBody = (
@@ -166,19 +173,24 @@ export function UserMessageContent({
             <Icon icon={getFileIcon(name)} className="size-3.5 shrink-0" />
           )}
           <span className="max-w-[220px] truncate">
-            @{name}
+            {part.line ? name : `@${name}`}
             {isFolder ? '/' : ''}
+            {part.line ? ` L${part.line}` : ''}
           </span>
         </>
       )
       if (onOpenFile) {
         return (
           <button
-            key={`file-${index}-${part.path}`}
+            key={`file-${index}-${part.path}-${part.line ?? ''}`}
             type="button"
             className={cn(chipClass, 'hover:bg-muted/40 cursor-pointer')}
-            title={`Open @${openPath}`}
-            onClick={() => onOpenFile(openPath)}
+            title={
+              part.line
+                ? `Open ${openPath} line ${part.line}`
+                : `Open @${openPath}`
+            }
+            onClick={() => onOpenFile(openTarget)}
           >
             {chipBody}
           </button>
@@ -247,12 +259,7 @@ export function UserMessageContent({
   const hasInlineContent = inlineParts.some(Boolean)
 
   return (
-    <div
-      className={cn(
-        'break-words text-[15px] leading-6',
-        className
-      )}
-    >
+    <div className={cn('break-words text-[15px] leading-6', className)}>
       {hasInlinePreviews && client && sessionId ? (
         <div
           className={cn(

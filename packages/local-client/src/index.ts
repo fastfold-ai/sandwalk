@@ -5,6 +5,8 @@ import type {
   AgentMessage,
   AgentModel,
   AgentProject,
+  AgentRepository,
+  AgentRepositoryBranches,
   AgentSession,
   UsageOverview,
   WidgetLayout,
@@ -4920,6 +4922,30 @@ export class LocalAgentClient
     })
   }
 
+  /**
+   * Send a chat to the machine behind an SSH tunnel. It gets the messages
+   * and, for a git checkout, a clone with the work not on origin yet.
+   */
+  continueSessionOnRemote(
+    sessionId: string,
+    input: { baseUrl: string; apiKey?: string | null },
+    signal?: AbortSignal
+  ): Promise<{
+    session: AgentSession
+    repositoryPath: string | null
+    notes: string[]
+  }> {
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/continue/remote`,
+      {
+        method: 'POST',
+        body: JSON.stringify(input),
+        headers: { 'content-type': 'application/json' },
+        signal
+      }
+    )
+  }
+
   getSshConfigFile(
     signal?: AbortSignal
   ): Promise<{ path: string; content: string }> {
@@ -5044,6 +5070,30 @@ export class LocalAgentClient
     )
   }
 
+  /** Commits on the chat's branch since it left its base, with line counts. */
+  gitCommits(
+    sessionId: string,
+    signal?: AbortSignal
+  ): Promise<{ commits: GitCommitSummary[] }> {
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/git/commits`,
+      { signal }
+    )
+  }
+
+  /** The combined diff of the chosen commits. */
+  gitCommitsDiff(
+    sessionId: string,
+    shas: string[],
+    signal?: AbortSignal
+  ): Promise<{ diff: string; scope: string }> {
+    const params = new URLSearchParams({ scope: 'commits', shas: shas.join(',') })
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/git/diff?${params.toString()}`,
+      { signal }
+    )
+  }
+
   gitCommit(
     sessionId: string,
     message: string,
@@ -5084,18 +5134,110 @@ export class LocalAgentClient
     })
   }
 
-  previewServers(signal?: AbortSignal): Promise<{
-    servers: Array<{ port: number; pid: number; command: string; url: string }>
-  }> {
-    return this.request('/preview/servers', { signal })
+  async listRepositories(signal?: AbortSignal): Promise<AgentRepository[]> {
+    const result = await this.request<{ data: AgentRepository[] }>('/repositories', {
+      signal
+    })
+    return result.data
   }
 
-  stopPreviewServer(pid: number, signal?: AbortSignal): Promise<{ stopped: boolean }> {
-    return this.request('/preview/servers/stop', {
+  /** Registers a folder, or marks a known one as most recently used. */
+  addRepository(path: string, signal?: AbortSignal): Promise<AgentRepository> {
+    return this.request<AgentRepository>('/repositories', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ pid }),
+      body: JSON.stringify({ path }),
       signal
     })
   }
+
+  /**
+   * Clones a git URL onto the server's machine and registers it. In a window
+   * connected to a remote machine, the clone lands on that machine.
+   */
+  cloneRepository(url: string, signal?: AbortSignal): Promise<AgentRepository> {
+    return this.request<AgentRepository>('/repositories/clone', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ url }),
+      signal
+    })
+  }
+
+  /** Forgets the repository. Files on disk are not touched. */
+  removeRepository(
+    repositoryId: string,
+    signal?: AbortSignal
+  ): Promise<{ removed: boolean }> {
+    return this.request(`/repositories/${encodeURIComponent(repositoryId)}`, {
+      method: 'DELETE',
+      signal
+    })
+  }
+
+  repositoryBranches(
+    repositoryId: string,
+    signal?: AbortSignal
+  ): Promise<AgentRepositoryBranches> {
+    return this.request<AgentRepositoryBranches>(
+      `/repositories/${encodeURIComponent(repositoryId)}/branches`,
+      { signal }
+    )
+  }
+
+  /** Checks out a branch in the repository's working folder. */
+  switchRepositoryBranch(
+    repositoryId: string,
+    name: string,
+    create = false,
+    signal?: AbortSignal
+  ): Promise<AgentRepositoryBranches> {
+    return this.request<AgentRepositoryBranches>(
+      `/repositories/${encodeURIComponent(repositoryId)}/branch`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name, create }),
+        signal
+      }
+    )
+  }
+
+  /** Dev servers running from this chat's folder. */
+  previewServers(
+    sessionId: string,
+    signal?: AbortSignal
+  ): Promise<{
+    servers: Array<{ port: number; pid: number; command: string; url: string }>
+  }> {
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/preview/servers`,
+      { signal }
+    )
+  }
+
+  stopPreviewServer(
+    sessionId: string,
+    pid: number,
+    signal?: AbortSignal
+  ): Promise<{ stopped: boolean }> {
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/preview/servers/stop`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ pid }),
+        signal
+      }
+    )
+  }
+}
+
+export type GitCommitSummary = {
+  sha: string
+  short: string
+  subject: string
+  time: number
+  added: number
+  removed: number
 }

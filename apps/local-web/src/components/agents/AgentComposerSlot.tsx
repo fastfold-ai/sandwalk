@@ -44,6 +44,8 @@ import {
 import type { QueuedMessage } from '@/lib/sessions'
 
 type AgentComposerSlotProps = {
+  /** Leave the sandbox out of the + menu; another control owns it. */
+  hideSandboxMenu?: boolean
   sessionId: string | null
   session: AgentSession | null
   client: LocalAgentClient
@@ -117,6 +119,7 @@ type AgentComposerSlotProps = {
 }
 
 export function AgentComposerSlot({
+  hideSandboxMenu = false,
   sessionId,
   session,
   client,
@@ -361,7 +364,9 @@ export function AgentComposerSlot({
             profileId: option.profileId
           })
         }
-        onSandboxBackendSelect={selectSessionSandboxBackend}
+        onSandboxBackendSelect={
+          hideSandboxMenu ? undefined : selectSessionSandboxBackend
+        }
         onSandboxComputeChange={changes =>
           void updateSessionSandboxCompute(changes)
         }

@@ -39,6 +39,10 @@ def prepare_workspace_dir(workspace: Path) -> Path:
     """Create the standard session workspace subdirs and return the resolved root."""
     root = workspace.expanduser().resolve()
     root.mkdir(parents=True, exist_ok=True)
+    if (root / ".git").exists():
+        # The user's own repository, not a folder made for this chat. Leave
+        # its layout alone; an upload creates `uploads/` when one arrives.
+        return root
     (root / "uploads").mkdir(parents=True, exist_ok=True)
     (root / "outputs").mkdir(parents=True, exist_ok=True)
     (root / "artifacts").mkdir(parents=True, exist_ok=True)

@@ -72,6 +72,7 @@ def build_chatgpt_chat_model(config: Any, *, temperature: float) -> Any:
     from agent.client_identity import sandwalk_http_headers
     from agent.deepagents_runtime.chat_model_openai import STREAM_CHUNK_TIMEOUT_S
     from agent.model_catalog import (
+        clamp_effort_to_model,
         effective_reasoning_effort,
         get_model_reasoning,
         model_supports_reasoning_effort,
@@ -110,7 +111,11 @@ def build_chatgpt_chat_model(config: Any, *, temperature: float) -> Any:
             default_fast=bool(config.get("llm.reasoning_fast", False)),
         )
         kwargs["reasoning_effort"] = apply_effort_floor(
-            effective_reasoning_effort(effort=effort, fast=fast, model_id=model),
+            effective_reasoning_effort(
+                effort=clamp_effort_to_model("openai-chatgpt", model, effort),
+                fast=fast,
+                model_id=model,
+            ),
             heal,
         )
     return _ChatGPTPlanChatModel(**kwargs)

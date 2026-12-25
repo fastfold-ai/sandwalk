@@ -54,12 +54,15 @@ AVAILABLE_MODELS: dict[str, list[tuple[str, str, str]]] = {
     ],
     "openai": [
         (
-            "gpt-6-astra",
-            "GPT-6 Astra",
-            "Most capable GPT-6 for hard end-to-end work (1.05M context)",
+            "gpt-6.3-astra",
+            "GPT-6.3 Astra",
+            "Most capable GPT-6 for coding and hard end-to-end work (1.05M context)",
         ),
-        ("gpt-6.1-sol", "GPT-6.1 Sol", "Near-Astra performance for complex work at lower cost"),
+        ("gpt-6.2-sol", "GPT-6.2 Sol", "Near-Astra performance for complex work at lower cost"),
+        ("gpt-6.1-terra", "GPT-6.1 Terra", "Balanced GPT-6.1 for everyday professional work"),
         ("gpt-6-luna", "GPT-6 Luna", "Most efficient GPT-6 for focused, high-volume tasks"),
+        ("gpt-6-astra", "GPT-6 Astra", "Previous-generation Astra"),
+        ("gpt-6.1-sol", "GPT-6.1 Sol", "Previous-generation Sol"),
         ("gpt-5.6-sol", "GPT-5.6 Sol", "High-speed frontier model for coding"),
         ("gpt-5.6-terra", "GPT-5.6 Terra", "Balanced GPT-5.6 for general professional work"),
         ("gpt-5.6-luna", "GPT-5.6 Luna", "GPT-5.6 variant for broader agent workloads"),
@@ -109,12 +112,15 @@ AVAILABLE_MODELS: dict[str, list[tuple[str, str, str]]] = {
     # via OAuth. Only the Responses-API-capable GPT-5/6 rows are offered.
     "openai-chatgpt": [
         (
-            "gpt-6-astra",
-            "GPT-6 Astra",
+            "gpt-6.3-astra",
+            "GPT-6.3 Astra",
             "Most capable GPT-6 on your ChatGPT plan (1.05M context)",
         ),
-        ("gpt-6.1-sol", "GPT-6.1 Sol", "Near-Astra GPT-6.1 on your ChatGPT plan"),
+        ("gpt-6.2-sol", "GPT-6.2 Sol", "Near-Astra GPT-6.2 on your ChatGPT plan"),
+        ("gpt-6.1-terra", "GPT-6.1 Terra", "Balanced GPT-6.1 on your ChatGPT plan"),
         ("gpt-6-luna", "GPT-6 Luna", "Most efficient GPT-6 on your ChatGPT plan"),
+        ("gpt-6-astra", "GPT-6 Astra", "Previous-generation Astra on your ChatGPT plan"),
+        ("gpt-6.1-sol", "GPT-6.1 Sol", "Previous-generation Sol on your ChatGPT plan"),
         ("gpt-5.6-sol", "GPT-5.6 Sol", "High-speed frontier model on your ChatGPT plan"),
         ("gpt-5.6-terra", "GPT-5.6 Terra", "Balanced GPT-5.6 on your ChatGPT plan"),
         ("gpt-5.6-luna", "GPT-5.6 Luna", "GPT-5.6 for broader agent work on your ChatGPT plan"),

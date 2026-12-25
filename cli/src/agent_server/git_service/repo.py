@@ -60,6 +60,15 @@ class GitRepo:
         return Path(run_git(self.cwd, "rev-parse", "--show-toplevel").strip())
 
     def status(self) -> GitStatus:
+        if not self.is_repo():
+            return GitStatus(
+                branch=None,
+                detached=False,
+                dirty=False,
+                ahead=0,
+                behind=0,
+                files=[],
+            )
         branch = None
         detached = False
         try:

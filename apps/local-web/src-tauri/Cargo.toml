@@ -25,7 +25,8 @@ devtools = ["tauri/devtools"]
 
 [dependencies]
 # macos-private-api: transparent window + liquid glass (NSGlassEffectView / vibrancy)
-tauri = { version = "2", features = ["macos-private-api", "image-png"] }
+# unstable: child webviews inside a window, used by the browser panel
+tauri = { version = "2", features = ["macos-private-api", "image-png", "unstable"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-liquid-glass = "0.1"
 tauri-plugin-notification = "2"

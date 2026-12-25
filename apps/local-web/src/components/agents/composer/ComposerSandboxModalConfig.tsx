@@ -312,7 +312,10 @@ export function ComposerSandboxModalConfig({
 
       <div className="text-muted-foreground space-y-0.5 px-0.5 text-[10px]">
         <span>Base image</span>
-        <div className="text-foreground truncate font-mono text-[10px]">
+        <div
+          className="text-foreground font-mono text-[10px] break-all"
+          title={baseImage}
+        >
           {baseImage}
         </div>
       </div>

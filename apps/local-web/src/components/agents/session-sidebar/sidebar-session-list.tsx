@@ -7,7 +7,6 @@ import type {
 import {
   Archive,
   ArrowUpRight,
-  Check,
   ChevronDown,
   Columns2,
   Copy,
@@ -22,7 +21,6 @@ import {
 import {
   type Dispatch,
   memo,
-  type MouseEvent,
   type SetStateAction,
   useEffect,
   useMemo,
@@ -35,7 +33,6 @@ import type { NavigateFunction } from 'react-router-dom'
 import { isExternalAgentKind } from '@/components/agents/ExternalAgentIcon'
 import { ProjectPicker } from '@/components/agents/ProjectPicker'
 import { useSessionTabColors } from '@/components/agents/session-tab-colors'
-import { SessionActionsMenu } from '@/components/agents/SessionActionsMenu'
 import { SessionSourceIcon } from '@/components/agents/SessionSourceIcon'
 import { SessionStatusIcon } from '@/components/agents/SessionStatusIcon'
 import { GroupDissolveDialog } from '@/components/agents/SessionTabs'
@@ -51,12 +48,10 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useSessionAttentionIds } from '@/hooks/useSessionAttention'
 import { duplicateChat } from '@/lib/duplicate-chat'
-import { navigateToSession } from '@/lib/navigate-session'
 import { perfCount } from '@/lib/perf-probe'
 import type { SessionActivityMap } from '@/lib/session-activity'
 import {
   type GroupChild,
-  relativeTime,
   type TabItemSection
 } from '@/lib/sessions'
 import {
@@ -67,136 +62,16 @@ import {
   groupRowSelected,
   splitChildSelected
 } from '@/lib/sidebar-group-selection'
-import {
-  filterSectionsToUnread,
-  UNREAD_DOT_COLOR
-} from '@/lib/sidebar-unread-filter'
+import { filterSectionsToUnread } from '@/lib/sidebar-unread-filter'
 import { cn } from '@/lib/utils'
-
-export function UnreadDot({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn('size-2 shrink-0 rounded-full', className)}
-      style={{ backgroundColor: UNREAD_DOT_COLOR }}
-      aria-label="Unread"
-    />
-  )
-}
 
 /** Initial rows per sidebar section; "Load more" reveals the next page. */
 const SECTION_PAGE_SIZE = 40
 
-/** Hover: scroll truncated titles RTL so the full label can be read. */
-function SidebarMarqueeTitle({ text }: { text: string }) {
-  const wrapRef = useRef<HTMLSpanElement>(null)
-  const textRef = useRef<HTMLSpanElement>(null)
-  const revealTimerRef = useRef<number | null>(null)
-  const [overflow, setOverflow] = useState(0)
-  const [hovering, setHovering] = useState(false)
-  // Drop the right-edge fade early so the end of the title reads cleanly
-  // before the scroll animation fully settles.
-  const [revealEnd, setRevealEnd] = useState(false)
-
-  const measureOverflow = () => {
-    const wrap = wrapRef.current
-    const node = textRef.current
-    if (!wrap || !node) return 0
-    return Math.max(0, node.scrollWidth - wrap.clientWidth)
-  }
-
-  const clearRevealTimer = () => {
-    if (revealTimerRef.current == null) return
-    window.clearTimeout(revealTimerRef.current)
-    revealTimerRef.current = null
-  }
-
-  useEffect(() => {
-    const update = () => setOverflow(measureOverflow())
-    update()
-    const wrap = wrapRef.current
-    if (!wrap || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(update)
-    observer.observe(wrap)
-    return () => observer.disconnect()
-  }, [text])
-
-  useEffect(() => () => clearRevealTimer(), [])
-
-  // Soft start, then crawl to a stop; snap back instantly on leave.
-  const durationSec =
-    overflow > 0 ? Math.min(13, Math.max(2.6, overflow / 24)) : 0.45
-  // Mild ease-in, stronger ease-out — slower takeoff, slow finish.
-  const easing = 'cubic-bezier(0.35, 0.12, 0.2, 1)'
-
-  // Edge “diffusion”: fade into the row so hard crops disappear.
-  // Idle → right fade; early scroll → both; after ~40% → left only.
-  const edgeFade =
-    overflow <= 0
-      ? undefined
-      : hovering && revealEnd
-        ? 'linear-gradient(to right, transparent, #000 14px, #000 100%)'
-        : hovering
-          ? 'linear-gradient(to right, transparent, #000 14px, #000 calc(100% - 14px), transparent)'
-          : 'linear-gradient(to right, #000 0%, #000 calc(100% - 16px), transparent)'
-
-  return (
-    <span
-      ref={wrapRef}
-      className="min-w-0 flex-1 overflow-hidden"
-      style={
-        edgeFade
-          ? {
-              maskImage: edgeFade,
-              WebkitMaskImage: edgeFade
-            }
-          : undefined
-      }
-      onMouseEnter={() => {
-        const next = measureOverflow()
-        setOverflow(next)
-        setRevealEnd(false)
-        clearRevealTimer()
-        if (next <= 0) return
-        setHovering(true)
-        const duration =
-          Math.min(13, Math.max(2.6, next / 24)) * 1000
-        // Reveal the trailing edge mid-scroll (~40%), not at the end.
-        revealTimerRef.current = window.setTimeout(() => {
-          setRevealEnd(true)
-          revealTimerRef.current = null
-        }, duration * 0.4)
-      }}
-      onMouseLeave={() => {
-        clearRevealTimer()
-        setHovering(false)
-        setRevealEnd(false)
-      }}
-    >
-      <span
-        ref={textRef}
-        // `leading-4` (16px) alinea la altura de la caja del título con la
-        // del ícono de status (size-3.5 = 14px) + timestamp: con items-center
-        // en el row, la diferencia visual entre las cajas queda mínima y el
-        // glifo del texto se percibe en la misma guía horizontal. Con
-        // `leading-snug` (1.375 = 17.9px) el texto se veía un pelo arriba.
-        className="text-foreground/90 group-hover:text-foreground inline-block whitespace-nowrap text-[13px] leading-4 will-change-transform"
-        style={{
-          transform:
-            hovering && overflow > 0
-              ? `translateX(-${overflow}px)`
-              : 'translateX(0)',
-          transition: hovering
-            ? `transform ${durationSec}s ${easing}`
-            : 'none'
-        }}
-      >
-        {text}
-      </span>
-    </span>
-  )
-}
-
+import { SidebarChatRow, SidebarMarqueeTitle, UnreadDot } from './sidebar-chat-row'
 import { SidebarTerminalRow } from './sidebar-terminals-section'
+
+export { UnreadDot }
 
 type SessionSection = TabItemSection
 
@@ -579,257 +454,34 @@ function SidebarSessionListInner({
                         )
                       }
                       const chat = item.session
-                      const isSelected = selectedSessionIds.has(item.id)
-                      const selecting = selectedSessionIds.size > 0
-                      const tabColor = tabColors[item.id]
                       return (
                         <li key={item.id}>
-                          <div
-                            className={cn(
-                              'hover:bg-sidebar-accent/45 group grid grid-cols-[minmax(0,1fr)_2rem] items-center rounded-md px-2 py-1.5',
-                              item.id === sessionId &&
-                                !isSelected &&
-                                'bg-sidebar-accent/55',
-                              isSelected && 'bg-sidebar-accent'
-                            )}
-                            onContextMenu={event => {
-                              event.preventDefault()
-                              setThreadMenuOpenId(item.id)
+                          <SidebarChatRow
+                            chat={chat}
+                            active={item.id === sessionId}
+                            actions={{
+                              projects,
+                              navigate,
+                              selectedSessionIds,
+                              threadMenuOpenId,
+                              activityBySessionId,
+                              attentionIds,
+                              tabColor: tabColors[item.id],
+                              orderedIds: orderedRenderedSessionIds,
+                              selectSessionRange,
+                              toggleSessionSelected,
+                              setSelectionAnchorId,
+                              openSessionTab,
+                              prefetchSessionMessages,
+                              setThreadMenuOpenId,
+                              openRenameDialog,
+                              updateSession,
+                              exportTranscript,
+                              setDeleteTarget,
+                              setCollapsedSidebarSections,
+                              setTabColor
                             }}
-                          >
-                            <div className="flex min-w-0 items-center gap-1.5">
-                              {/* One leading mark. The idle check drops when a
-                                  pin or a CLI/Slack source already identifies
-                                  the row. Multi-select still uses this slot. */}
-                              {selecting ||
-                              (chat.organizeLabel !== 'pinned' &&
-                                chat.source !== 'slack' &&
-                                !isExternalAgentKind(chat.source)) ? (
-                                <button
-                                  type="button"
-                                  className={cn(
-                                    'grid size-4 shrink-0 place-items-center',
-                                    (isSelected || selecting) &&
-                                      'rounded-[4px] border',
-                                    isSelected
-                                      ? 'border-primary bg-primary text-primary-foreground'
-                                      : selecting
-                                        ? 'border-muted-foreground/45 bg-background'
-                                        : null
-                                  )}
-                                  aria-label={
-                                    isSelected
-                                      ? `Deselect ${chat.title || 'chat'}`
-                                      : `Select ${chat.title || 'chat'}`
-                                  }
-                                  aria-pressed={isSelected}
-                                  onClick={(
-                                    event: MouseEvent<HTMLButtonElement>
-                                  ) => {
-                                    event.preventDefault()
-                                    event.stopPropagation()
-                                    if (event.shiftKey) {
-                                      selectSessionRange(
-                                        orderedRenderedSessionIds,
-                                        item.id
-                                      )
-                                      return
-                                    }
-                                    toggleSessionSelected(item.id)
-                                  }}
-                                >
-                                  {isSelected ? (
-                                    <Check
-                                      className="size-2.5"
-                                      strokeWidth={3}
-                                    />
-                                  ) : selecting ? null : (
-                                    <SessionStatusIcon
-                                      status={
-                                        chat.status === 'awaiting_approval' ||
-                                        activityBySessionId[item.id]?.pendingApproval
-                                          ? 'awaiting_approval'
-                                          : activityBySessionId[item.id]?.runActive
-                                            ? 'running'
-                                            : chat.status
-                                      }
-                                    />
-                                  )}
-                                </button>
-                              ) : chat.organizeLabel === 'pinned' ? (
-                                <span
-                                  aria-hidden
-                                  className="grid size-4 shrink-0 place-items-center"
-                                >
-                                  <Pin
-                                    aria-label="Pinned"
-                                    className="text-zinc-400 size-3"
-                                    fill="currentColor"
-                                  />
-                                </span>
-                              ) : null}
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                                onClick={(
-                                  event: MouseEvent<HTMLButtonElement>
-                                ) => {
-                                  if (event.shiftKey) {
-                                    event.preventDefault()
-                                    selectSessionRange(
-                                      orderedRenderedSessionIds,
-                                      item.id
-                                    )
-                                    return
-                                  }
-                                  if (event.metaKey || event.ctrlKey) {
-                                    event.preventDefault()
-                                    toggleSessionSelected(item.id)
-                                    return
-                                  }
-                                  if (selecting) {
-                                    toggleSessionSelected(item.id)
-                                    return
-                                  }
-                                  setSelectionAnchorId(item.id)
-                                  void navigateToSession({
-                                    id: item.id,
-                                    openSessionTab,
-                                    prefetchSessionMessages,
-                                    navigate
-                                  })
-                                }}
-                              >
-                              {!selecting &&
-                              chat.organizeLabel !== 'pinned' &&
-                              (chat.source === 'slack' ||
-                                isExternalAgentKind(chat.source)) ? (
-                                <SessionSourceIcon
-                                  source={chat.source}
-                                  label={chat.sourceLabel}
-                                />
-                              ) : null}
-                              {tabColor ? (
-                                <span
-                                  className="size-2 shrink-0 rounded-full border border-black/10"
-                                  style={{ backgroundColor: tabColor }}
-                                  aria-hidden
-                                />
-                              ) : null}
-                              <SidebarMarqueeTitle
-                                text={chat.title || 'Untitled'}
-                              />
-                              </button>
-                            </div>
-                            <div className="relative h-6 w-8 justify-self-end">
-                              <span
-                                className={cn(
-                                  'text-muted-foreground/70 pointer-events-none absolute inset-0 flex items-center justify-end pr-0.5 text-[11px] transition-opacity',
-                                  threadMenuOpenId === item.id
-                                    ? 'opacity-0'
-                                    : 'opacity-100 group-hover:opacity-0'
-                                )}
-                              >
-                                {attentionIds.has(item.id) ? (
-                                  <UnreadDot />
-                                ) : (
-                                  relativeTime(
-                                    chat.lastMessageAt || chat.updatedAt
-                                  )
-                                )}
-                              </span>
-                              <Popover
-                                open={threadMenuOpenId === item.id}
-                                onOpenChange={open => {
-                                  setThreadMenuOpenId(open ? item.id : null)
-                                }}
-                              >
-                                <PopoverTrigger asChild>
-                                  <button
-                                    type="button"
-                                    className={cn(
-                                      // Mismo estilo que el ⋯ del grupo y del chat hijo:
-                                      // botón chico (~18px) con p-0.5, centrado vertical
-                                      // dentro del slot para alinearse con el ícono de status
-                                      // de la izquierda en la misma guía horizontal.
-                                      'text-muted-foreground hover:text-foreground hover:bg-muted absolute right-0 inset-y-0 my-auto inline-flex items-center justify-center rounded-md p-0.5',
-                                      threadMenuOpenId === item.id
-                                        ? 'opacity-100'
-                                        : 'opacity-0 group-hover:opacity-100'
-                                    )}
-                                    aria-label="Thread options"
-                                  >
-                                    <MoreHorizontal className="size-3.5" />
-                                  </button>
-                                </PopoverTrigger>
-                                <PopoverContent
-                                  align="start"
-                                  className="w-52 p-1.5"
-                                >
-                                  <SessionActionsMenu
-                                    session={chat}
-                                    projects={projects}
-                                    tabColor={tabColor || null}
-                                    onRename={() => {
-                                      setThreadMenuOpenId(null)
-                                      openRenameDialog(chat)
-                                    }}
-                                    onTogglePin={() => {
-                                      setThreadMenuOpenId(null)
-                                      void updateSession(chat, {
-                                        organizeLabel:
-                                          chat.organizeLabel === 'pinned'
-                                            ? null
-                                            : 'pinned'
-                                      })
-                                    }}
-                                    onMoveToProject={projectId => {
-                                      setThreadMenuOpenId(null)
-                                      void updateSession(chat, { projectId })
-                                    }}
-                                    onSetTabColor={color => {
-                                      setTabColor(item.id, color)
-                                      setThreadMenuOpenId(null)
-                                    }}
-                                    onExport={() => {
-                                      setThreadMenuOpenId(null)
-                                      void exportTranscript(chat)
-                                    }}
-                                    onInspect={() => {
-                                      setThreadMenuOpenId(null)
-                                      navigate(
-                                        `/agents/${item.id}?inspect=1`
-                                      )
-                                    }}
-                                    onArchive={() => {
-                                      setThreadMenuOpenId(null)
-                                      const nextLabel =
-                                        chat.organizeLabel === 'archive'
-                                          ? null
-                                          : 'archive'
-                                      void updateSession(chat, {
-                                        organizeLabel: nextLabel
-                                      })
-                                      if (nextLabel === 'archive') {
-                                        setCollapsedSidebarSections(
-                                          current => ({
-                                            ...current,
-                                            archive: false
-                                          })
-                                        )
-                                      }
-                                    }}
-                                    onDelete={() => {
-                                      setThreadMenuOpenId(null)
-                                      setDeleteTarget(chat)
-                                    }}
-                                    onDuplicate={() => setThreadMenuOpenId(null)}
-                                    onContinueIn={() => setThreadMenuOpenId(null)}
-                                  />
-                                </PopoverContent>
-                              </Popover>
-                            </div>
-                          </div>
+                          />
                         </li>
                       )
                     })}

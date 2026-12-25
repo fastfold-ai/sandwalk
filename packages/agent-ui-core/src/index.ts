@@ -251,6 +251,31 @@ export type AgentProject = {
   updatedAt: string
 }
 
+/**
+ * A local folder a coding chat works in, usually a git checkout. Separate
+ * from a project: a project groups chats, a repository is where code lives.
+ */
+export type AgentRepository = {
+  id: string
+  name: string
+  path: string
+  /** False when the folder was moved or deleted since it was added. */
+  exists: boolean
+  isGit: boolean
+  /** Checked-out branch, or a short sha on a detached HEAD. */
+  branch: string | null
+  createdAt: string
+  lastUsedAt: string
+}
+
+export type AgentRepositoryBranches = {
+  isGit: boolean
+  current: string | null
+  /** True when the working folder has uncommitted changes. */
+  dirty: boolean
+  branches: string[]
+}
+
 export type LibraryKind = 'image' | 'document' | 'structure' | 'code' | 'other'
 
 /** Filesystem file under a project's linked folder (not a Library blob). */

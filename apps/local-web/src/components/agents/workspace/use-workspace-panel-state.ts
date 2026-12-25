@@ -39,6 +39,7 @@ export function useWorkspacePanelState({
   const [files, setFiles] = useState<WorkspaceFile[]>([])
   const [tabs, setTabs] = useState<WorkspaceFileContent[]>([])
   const [activePath, setActivePath] = useState<string | null>(null)
+  const [revealLine, setRevealLine] = useState<number | null>(null)
   const [draft, setDraft] = useState('')
   const [status, setStatus] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -134,30 +135,33 @@ export function useWorkspacePanelState({
     return () => observer.disconnect()
   }, [])
 
-  const refresh = useCallback(async (options?: { silent?: boolean }) => {
-    // S1: terminals no tienen filesystem propio (no son sesiones de chat).
-    // X4.4-hotfix: los grupos (`grp_*`) tampoco — son contenedores de
-    // tabs, no sesiones reales. Sin estos guards se dispara
-    // `listFiles(grp_...)` que 404 en el backend y ensucia la consola.
-    if (sessionId.startsWith('term_')) return
-    if (sessionId.startsWith('grp_')) return
-    if (!options?.silent) setRefreshing(true)
-    try {
-      const next = await client.listFiles(sessionId)
-      setFiles(next)
-      const fileEntries = next.filter(file => file.type === 'file')
-      onFilesChange?.(fileEntries.length)
-      const paths = new Set(fileEntries.map(file => file.path))
-      const previous = seenFilePathsRef.current
-      if (previous) {
-        const added = fileEntries.filter(file => !previous.has(file.path))
-        if (added.length > 0) onNewFiles?.(added)
+  const refresh = useCallback(
+    async (options?: { silent?: boolean }) => {
+      // S1: terminals no tienen filesystem propio (no son sesiones de chat).
+      // X4.4-hotfix: los grupos (`grp_*`) tampoco — son contenedores de
+      // tabs, no sesiones reales. Sin estos guards se dispara
+      // `listFiles(grp_...)` que 404 en el backend y ensucia la consola.
+      if (sessionId.startsWith('term_')) return
+      if (sessionId.startsWith('grp_')) return
+      if (!options?.silent) setRefreshing(true)
+      try {
+        const next = await client.listFiles(sessionId)
+        setFiles(next)
+        const fileEntries = next.filter(file => file.type === 'file')
+        onFilesChange?.(fileEntries.length)
+        const paths = new Set(fileEntries.map(file => file.path))
+        const previous = seenFilePathsRef.current
+        if (previous) {
+          const added = fileEntries.filter(file => !previous.has(file.path))
+          if (added.length > 0) onNewFiles?.(added)
+        }
+        seenFilePathsRef.current = paths
+      } finally {
+        if (!options?.silent) setRefreshing(false)
       }
-      seenFilePathsRef.current = paths
-    } finally {
-      if (!options?.silent) setRefreshing(false)
-    }
-  }, [client, onFilesChange, onNewFiles, sessionId])
+    },
+    [client, onFilesChange, onNewFiles, sessionId]
+  )
 
   /** Reload open tabs from disk, skipping the active tab when it has unsaved edits. */
   const softReloadOpenTabs = useCallback(async () => {
@@ -369,6 +373,8 @@ export function useWorkspacePanelState({
     setTabs,
     activePath,
     setActivePath,
+    revealLine,
+    setRevealLine,
     draft,
     setDraft,
     status,

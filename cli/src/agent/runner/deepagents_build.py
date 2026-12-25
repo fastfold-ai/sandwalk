@@ -24,6 +24,20 @@ from agent.types import ExecutionResult, Plan, Step
 logger = logging.getLogger("runner")
 
 
+def create_workspace_folders(workspace_path: str) -> None:
+    """Make the standard output folders in a chat's private workspace.
+
+    Skipped when the workspace is the user's own git repository: empty
+    `artifacts/`, `outputs/` and `plans/` folders do not belong in their
+    checkout. Tools create a folder there only when they write into it.
+    """
+    root = Path(workspace_path)
+    if (root / ".git").exists():
+        return
+    for name in ("artifacts", "outputs", "plans"):
+        root.joinpath(name).mkdir(parents=True, exist_ok=True)
+
+
 def _turn_saved_image(tool_calls: object) -> bool:
     """True when a tool in this turn already produced a picture.
 
@@ -299,15 +313,7 @@ class DeepAgentsBuildMixin:
                 )
             except Exception:
                 pass
-            Path(workspace_path).joinpath("artifacts").mkdir(
-                parents=True, exist_ok=True
-            )
-            Path(workspace_path).joinpath("outputs").mkdir(
-                parents=True, exist_ok=True
-            )
-            Path(workspace_path).joinpath("plans").mkdir(
-                parents=True, exist_ok=True
-            )
+            create_workspace_folders(workspace_path)
             context_parts.append(
                 "Internal session workspace path (do not recite in replies "
                 "unless the user asks where files are; still use this absolute "
@@ -399,6 +405,7 @@ class DeepAgentsBuildMixin:
         if backend_override not in {"builtin", "modal"}:
             backend_override = None
         from agent.sandbox_backend import (
+            refresh_from_host,
             resolve_deepagents_backend,
             sandbox_backend_from_config,
             wait_until_seeded,
@@ -417,7 +424,11 @@ class DeepAgentsBuildMixin:
             sync_workspace=True,
             background_sync=effective_backend == "modal",
         )
-        if sandbox_handle.kind == "modal" and not sandbox_handle.seeded:
+        if sandbox_handle.kind == "modal" and sandbox_handle.seeded:
+            # The sandbox is left over from an earlier turn. Bring it files
+            # edited on this machine since, or this turn reads old content.
+            await asyncio.to_thread(refresh_from_host, sandbox_handle)
+        elif sandbox_handle.kind == "modal":
             seeded_ok = await asyncio.to_thread(
                 wait_until_seeded,
                 sandbox_handle,

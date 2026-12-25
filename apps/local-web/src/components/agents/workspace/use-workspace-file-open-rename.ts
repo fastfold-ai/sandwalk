@@ -65,9 +65,7 @@ export function useWorkspaceFileRenameActions(state: WorkspacePanelState) {
         )
         if (activePath === targetPath || activePath === previousPath) {
           setActivePath(targetPath)
-          setDraft(
-            normalized.encoding === 'text' ? normalized.content : ''
-          )
+          setDraft(normalized.encoding === 'text' ? normalized.content : '')
         }
       } catch {
         // Tab path already updated; content refresh can wait.
@@ -160,6 +158,7 @@ export function useWorkspaceFileOpenActions(state: WorkspacePanelState) {
 
     await flushActiveDraft()
 
+    state.setRevealLine(null)
     const existing = tabsRef.current.find(tab => tab.path === file.path)
     if (existing) {
       const sameFile = existing.path === activePath && !filesTabActive

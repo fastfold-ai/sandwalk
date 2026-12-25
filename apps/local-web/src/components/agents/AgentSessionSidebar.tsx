@@ -14,11 +14,22 @@ import {
   Search,
   Send
 } from 'lucide-react'
-import { type Dispatch, type SetStateAction, useEffect, useState } from 'react'
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useState
+} from 'react'
 import { type NavigateFunction, useLocation } from 'react-router-dom'
 
 import { CapySidebarButton } from '@/components/agents/capy/CapySidebarButton'
 import { ProjectSelector } from '@/components/agents/ProjectSelector'
+import {
+  chatListedUnderRepository,
+  SidebarRepositoriesSection
+} from '@/components/agents/session-sidebar/sidebar-repositories-section'
+import { useSessionTabColors } from '@/components/agents/session-tab-colors'
 import { SidebarUserMenu } from '@/components/agents/SidebarUserMenu'
 import { DesktopDragRegion } from '@/components/DesktopDragRegion'
 import { SandwalkMark } from '@/components/SandwalkMark'
@@ -35,17 +46,18 @@ import {
   TooltipProvider,
   TooltipTrigger
 } from '@/components/ui/tooltip'
+import { useCodingFeatures } from '@/hooks/useCodingFeatures'
 import { useSessionAttentionIds } from '@/hooks/useSessionAttention'
 import { useStableCallback } from '@/hooks/useStableCallback'
 import type { SessionActivityMap } from '@/lib/session-activity'
 import { markAllSessionsRead } from '@/lib/session-attention'
 import type { TabItemSection } from '@/lib/sessions'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import {
   readSidebarUnreadFilter,
   UNREAD_DOT_COLOR,
   writeSidebarUnreadFilter
 } from '@/lib/sidebar-unread-filter'
-import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn } from '@/lib/utils'
 
 import { SidebarBatchBar } from './session-sidebar/sidebar-batch-bar'
@@ -54,6 +66,7 @@ import { SidebarSessionList } from './session-sidebar/sidebar-session-list'
 type SessionSection = TabItemSection
 
 type AgentSessionSidebarProps = {
+  client: LocalAgentClient
   projects: AgentProject[]
   activeProjectId: string | null
   sections: SessionSection[]
@@ -128,6 +141,7 @@ type AgentSessionSidebarProps = {
 }
 
 export function AgentSessionSidebar({
+  client,
   projects,
   activeProjectId,
   sections,
@@ -189,6 +203,62 @@ export function AgentSessionSidebar({
 }: AgentSessionSidebarProps) {
   const location = useLocation()
   const attentionIds = useSessionAttentionIds()
+  const { setTabColor } = useSessionTabColors()
+  const codingEnabled = useCodingFeatures(client)
+  const [repositoryPaths, setRepositoryPaths] = useState<Set<string>>(
+    () => new Set()
+  )
+  useEffect(() => {
+    if (!codingEnabled) {
+      setRepositoryPaths(new Set())
+      return
+    }
+    let cancelled = false
+    client
+      .listRepositories()
+      .then(rows => {
+        if (!cancelled) setRepositoryPaths(new Set(rows.map(row => row.path)))
+      })
+      .catch(() => {
+        if (!cancelled) setRepositoryPaths(new Set())
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [client, codingEnabled])
+  // Chats in the current scope, for the Repositories section. Kept in a
+  // memo so the memoized list below does not re-render on every pass.
+  const scopeChats = useMemo(
+    () =>
+      sections.flatMap(section =>
+        section.items.flatMap(item =>
+          item.kind === 'chat' ? [item.session] : []
+        )
+      ),
+    [sections]
+  )
+  const stableOpenRepositoryChat = useStableCallback((id: string) => {
+    openSessionTab(id)
+    navigate(`/agents/${id}`)
+  })
+  const stableCreateSession = useStableCallback(onCreateSession)
+  // Repository chats stay under their folder. The date list keeps the rest.
+  const listSections = useMemo(() => {
+    if (repositoryPaths.size === 0) return sections
+    return sections
+      .map(section => ({
+        ...section,
+        items: section.items.filter(
+          item =>
+            // Archived repository chats stay in Archived. Every other
+            // repository chat lives only under its folder.
+            section.id === 'archive' ||
+            item.kind !== 'chat' ||
+            !chatListedUnderRepository(item.session, repositoryPaths)
+        )
+      }))
+      .filter(section => section.items.length > 0)
+  }, [repositoryPaths, sections])
   // Handlers recreated by parent hooks on every render would defeat the
   // list's memo; pin their identity here (they always call the latest).
   const stableSelectSessionRange = useStableCallback(selectSessionRange)
@@ -204,15 +274,79 @@ export function AgentSessionSidebar({
   const stableOnSetTabGroupPinned = useStableCallback(onSetTabGroupPinned)
   const stableOnGoToChatProject = useStableCallback(onGoToChatProject)
   const stableOnCloseTerminal = useStableCallback(onCloseTerminal)
-  const stableOnRemoveTerminalFromSplit = useStableCallback(onRemoveTerminalFromSplit)
-  const stableOnMoveTerminalToProject = useStableCallback(onMoveTerminalToProject)
+  const stableOnRemoveTerminalFromSplit = useStableCallback(
+    onRemoveTerminalFromSplit
+  )
+  const stableOnMoveTerminalToProject = useStableCallback(
+    onMoveTerminalToProject
+  )
   const stableOnRenameTerminal = useStableCallback(onRenameTerminal)
   const stableOnToggleTerminalOrganizeLabel = useStableCallback(
     onToggleTerminalOrganizeLabel
   )
   const stableSetTabGroupActiveChat = useStableCallback(setTabGroupActiveChat)
-  const stableOnClearSessionSelection = useStableCallback(onClearSessionSelection)
+  const stableOnClearSessionSelection = useStableCallback(
+    onClearSessionSelection
+  )
   const [unreadOnly, setUnreadOnly] = useState(readSidebarUnreadFilter)
+  const repositoriesSection = useMemo(
+    () => (
+      <SidebarRepositoriesSection
+        client={client}
+        chats={scopeChats}
+        activeSessionId={sessionId}
+        onOpenChat={stableOpenRepositoryChat}
+        onNewChat={stableCreateSession}
+        unreadOnly={unreadOnly}
+        chatActions={{
+          projects,
+          navigate,
+          selectedSessionIds,
+          threadMenuOpenId,
+          activityBySessionId,
+          attentionIds,
+          selectSessionRange: stableSelectSessionRange,
+          toggleSessionSelected: stableToggleSessionSelected,
+          setSelectionAnchorId,
+          openSessionTab,
+          prefetchSessionMessages,
+          setThreadMenuOpenId,
+          openRenameDialog: stableOpenRenameDialog,
+          updateSession: stableUpdateSession,
+          exportTranscript: stableExportTranscript,
+          setDeleteTarget,
+          setCollapsedSidebarSections,
+          setTabColor
+        }}
+      />
+    ),
+    [
+      activityBySessionId,
+      attentionIds,
+      client,
+      navigate,
+      openSessionTab,
+      prefetchSessionMessages,
+      projects,
+      scopeChats,
+      selectedSessionIds,
+      sessionId,
+      setCollapsedSidebarSections,
+      setDeleteTarget,
+      setSelectionAnchorId,
+      setTabColor,
+      setThreadMenuOpenId,
+      stableCreateSession,
+      stableExportTranscript,
+      stableOpenRenameDialog,
+      stableOpenRepositoryChat,
+      stableSelectSessionRange,
+      stableToggleSessionSelected,
+      stableUpdateSession,
+      threadMenuOpenId,
+      unreadOnly
+    ]
+  )
   const [bellMenuOpen, setBellMenuOpen] = useState(false)
   const hasUnread = attentionIds.size > 0
   const markAllRead = useStableCallback(() => {
@@ -319,7 +453,7 @@ export function AgentSessionSidebar({
                       <Bell className="size-3" />
                       {hasUnread ? (
                         <span
-                          className="absolute top-0.5 right-0.5 size-1.5 rounded-full"
+                          className="absolute right-0.5 top-0.5 size-1.5 rounded-full"
                           style={{ backgroundColor: UNREAD_DOT_COLOR }}
                           aria-hidden
                         />
@@ -407,7 +541,8 @@ export function AgentSessionSidebar({
           dentro de las secciones (Pinned/Today/…) con chevron collapsible
           en `SidebarSessionList`, mismo nivel que un chat. */}
       <SidebarSessionList
-        sections={sections}
+        extraTopSection={repositoriesSection}
+        sections={listSections}
         scopeKey={activeProjectId}
         collapsedSidebarSections={collapsedSidebarSections}
         sessionId={sessionId}
@@ -476,4 +611,3 @@ export function AgentSessionSidebar({
     </>
   )
 }
-

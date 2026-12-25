@@ -27,6 +27,7 @@ def build_openrouter_chat_model(config, *, temperature: float):
 
     from agent.config import OPENAI_COMPATIBLE_PROVIDERS
     from agent.model_catalog import (
+        clamp_effort_to_model,
         effective_openrouter_reasoning,
         get_model_reasoning,
         model_supports_reasoning_effort,
@@ -71,7 +72,7 @@ def build_openrouter_chat_model(config, *, temperature: float):
             default_fast=bool(config.get("llm.reasoning_fast", False)),
         )
         reasoning = effective_openrouter_reasoning(
-            effort=effort,
+            effort=clamp_effort_to_model("openrouter", model, effort),
             fast=fast,
             model_id=model,
         )

@@ -1,16 +1,14 @@
 import type { AgentProject } from '@sandwalk/agent-ui-core'
 import { Check, ChevronDown, Loader, Plus, RefreshCw, Search } from 'lucide-react'
-import { type UIEvent,useEffect, useMemo, useState } from 'react'
+import { type UIEvent, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger
-} from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { ScrollArea } from '@/components/ui/scroll-area'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger
+} from '@/components/ui/popover'
 import { relativeTime } from '@/lib/sessions'
 import { cn } from '@/lib/utils'
 
@@ -60,6 +58,37 @@ export function ProjectSelector({
   const [refreshing, setRefreshing] = useState(false)
   const [showBench, setShowBench] = useState(readShowBenchProjects)
   const [visibleCount, setVisibleCount] = useState(PROJECT_PAGE_SIZE)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const close = () => {
+    setOpen(false)
+    setQuery('')
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') close()
+    }
+    const onPointer = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Node)) return
+      if (triggerRef.current?.contains(target)) return
+      if (menuRef.current?.contains(target)) return
+      close()
+    }
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('pointerdown', onPointer, true)
+    window.addEventListener('mousedown', onPointer, true)
+    window.addEventListener('click', onPointer, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('pointerdown', onPointer, true)
+      window.removeEventListener('mousedown', onPointer, true)
+      window.removeEventListener('click', onPointer, true)
+    }
+  }, [open])
 
   const active = useMemo(
     () => projects.find(project => project.id === value) || null,
@@ -123,18 +152,28 @@ export function ProjectSelector({
   }
 
   return (
-    <DropdownMenu
+    <Popover
+      modal={false}
       open={open}
       onOpenChange={next => {
         setOpen(next)
         if (!next) setQuery('')
       }}
     >
-      <DropdownMenuTrigger asChild>
+      <PopoverTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           className="hover:bg-muted/50 inline-flex min-w-0 max-w-[11rem] items-center gap-1 rounded-md px-1.5 py-1 text-left text-sm font-medium"
           aria-label="Select project"
+          aria-expanded={open}
+          onClick={event => {
+            event.preventDefault()
+            setOpen(current => {
+              if (current) setQuery('')
+              return !current
+            })
+          }}
         >
           {active ? (
             <ProjectMark
@@ -147,8 +186,33 @@ export function ProjectSelector({
           <span className="truncate">{label}</span>
           <ChevronDown className="text-muted-foreground size-3.5 shrink-0" />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-72 p-0">
+      </PopoverTrigger>
+      {open
+        ? createPortal(
+            <button
+              type="button"
+              aria-label="Close project menu"
+              className="fixed inset-0 z-[80] cursor-default bg-transparent"
+              onPointerDown={close}
+              onClick={close}
+            />,
+            document.body
+          )
+        : null}
+      <PopoverContent
+        ref={menuRef}
+        align="start"
+        sideOffset={6}
+        className="z-[90] w-72 p-0"
+        data-project-selector-menu=""
+        onOpenAutoFocus={event => event.preventDefault()}
+        onCloseAutoFocus={event => event.preventDefault()}
+        // The composer takes focus back after a click. Radix reads that as
+        // focus leaving the menu and closes it before it paints. Dismissal
+        // is handled by the backdrop and the window listeners above.
+        onFocusOutside={event => event.preventDefault()}
+        onInteractOutside={event => event.preventDefault()}
+      >
         <div className="flex items-center gap-1.5 border-b px-2 py-1.5">
           <Search className="text-muted-foreground size-3.5 shrink-0" />
           <Input
@@ -156,8 +220,6 @@ export function ProjectSelector({
             onChange={event => setQuery(event.target.value)}
             placeholder="Search projects…"
             className="h-8 border-0 px-0 shadow-none focus-visible:ring-0"
-            onKeyDown={event => event.stopPropagation()}
-            onClick={event => event.stopPropagation()}
           />
           {onRefresh ? (
             <button
@@ -165,16 +227,7 @@ export function ProjectSelector({
               title="Refresh projects"
               aria-label="Refresh projects"
               className="text-muted-foreground hover:text-foreground hover:bg-muted inline-flex size-7 shrink-0 items-center justify-center rounded-md"
-              onPointerDown={event => {
-                // Keep the menu open while refreshing.
-                event.preventDefault()
-                event.stopPropagation()
-              }}
-              onClick={event => {
-                event.preventDefault()
-                event.stopPropagation()
-                void refresh()
-              }}
+              onClick={() => void refresh()}
             >
               {refreshing ? (
                 <Loader className="size-3.5 animate-spin" />
@@ -186,22 +239,25 @@ export function ProjectSelector({
         </div>
 
         <div className="p-1.5">
-          <DropdownMenuItem
-            className={cn('gap-2', value === null && 'bg-muted')}
-            onSelect={() => {
-              setOpen(false)
+          <button
+            type="button"
+            className={cn(
+              'hover:bg-muted flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm',
+              value === null && 'bg-muted'
+            )}
+            onClick={() => {
+              close()
               onSelectAll()
             }}
           >
-            <span className="min-w-0 flex-1 truncate">All</span>
-          </DropdownMenuItem>
+            All
+          </button>
 
           {benchCount > 0 ? (
-            <DropdownMenuItem
-              className="gap-2"
-              onSelect={event => {
-                // Keep the menu open while toggling the filter.
-                event.preventDefault()
+            <button
+              type="button"
+              className="hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+              onClick={() => {
                 const next = !showBench
                 setShowBench(next)
                 writeShowBenchProjects(next)
@@ -216,78 +272,80 @@ export function ProjectSelector({
                   showBench ? 'opacity-100' : 'opacity-0'
                 )}
               />
-            </DropdownMenuItem>
+            </button>
           ) : null}
 
           {ordered.length > 0 ? (
             <>
-              <DropdownMenuSeparator />
-              {/* Fixed height so Radix ScrollArea viewport can scroll (max-h alone won't). */}
-              <ScrollArea
-                className={cn(ordered.length > 6 ? 'h-64' : 'max-h-64')}
+              <div className="bg-muted -mx-1.5 my-1 h-px" />
+              <div
+                className={cn(
+                  'overflow-y-auto',
+                  ordered.length > 6 ? 'h-64' : 'max-h-64'
+                )}
                 onScroll={onListScroll}
               >
-                <div className="pr-1">
-                  {visible.map(project => (
-                    <DropdownMenuItem
-                      key={project.id}
-                      className={cn(
-                        'items-center gap-2 py-2',
-                        value === project.id && 'bg-muted'
-                      )}
-                      onSelect={() => {
-                        setOpen(false)
-                        onSelectProject(project.id)
-                      }}
-                    >
-                      <ProjectMark
-                        icon={project.icon}
-                        color={project.color}
-                        className="size-6"
-                        iconClassName="size-3"
-                      />
-                      <div className="min-w-0 flex-1 truncate text-sm">
-                        {project.name}
-                      </div>
-                      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-                        {relativeTime(project.updatedAt)}
-                      </span>
-                    </DropdownMenuItem>
-                  ))}
-                  {hasMore ? (
-                    <div className="text-muted-foreground px-2 py-2 text-center text-[11px]">
-                      Scroll for more ({visible.length} of {ordered.length})
-                    </div>
-                  ) : null}
-                </div>
-              </ScrollArea>
+                {visible.map(project => (
+                  <button
+                    key={project.id}
+                    type="button"
+                    className={cn(
+                      'hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-2 text-left',
+                      value === project.id && 'bg-muted'
+                    )}
+                    onClick={() => {
+                      close()
+                      onSelectProject(project.id)
+                    }}
+                  >
+                    <ProjectMark
+                      icon={project.icon}
+                      color={project.color}
+                      className="size-6"
+                      iconClassName="size-3"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      {project.name}
+                    </span>
+                    <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                      {relativeTime(project.updatedAt)}
+                    </span>
+                  </button>
+                ))}
+                {hasMore ? (
+                  <p className="text-muted-foreground px-2 py-2 text-center text-[11px]">
+                    Scroll for more ({visible.length} of {ordered.length})
+                  </p>
+                ) : null}
+              </div>
             </>
           ) : (
             <>
-              <DropdownMenuSeparator />
-              <div className="text-muted-foreground px-2 py-3 text-xs">
+              <div className="bg-muted -mx-1.5 my-1 h-px" />
+              <p className="text-muted-foreground px-2 py-3 text-xs">
                 {query.trim()
                   ? 'No projects match your search.'
                   : showBench || benchCount === 0
                     ? 'No projects yet.'
                     : 'No non-bench projects. Enable “Show bench” above.'}
-              </div>
+              </p>
             </>
           )}
 
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            className="gap-2"
-            onSelect={() => {
-              setOpen(false)
+          <div className="bg-muted -mx-1.5 my-1 h-px" />
+          <button
+            type="button"
+            className="hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+            onClick={() => {
+              close()
               onNewProject()
             }}
           >
             <Plus className="size-3.5" />
             New project
-          </DropdownMenuItem>
+          </button>
         </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </PopoverContent>
+    </Popover>
   )
 }

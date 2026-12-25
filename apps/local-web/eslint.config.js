@@ -14,6 +14,8 @@ export default [
       'coverage/**',
       'public/**/*.js',
       'src-tauri/**',
+      'e2e/.report/**',
+      'e2e/.artifacts/**',
       // Vendored / minified 2D mol runtime — not worth eslint on dense catch{} lines.
       'src/components/agents/py2dmol/runtime.ts'
     ]

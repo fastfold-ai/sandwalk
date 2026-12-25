@@ -30,6 +30,7 @@ class PtyInfo:
     rows: int
     pid: int
     status: str = "running"
+    exit_code: int | None = None
     # Coding-agent CLI in the foreground of this PTY (claude / codex /
     # opencode / fx) and the directory it runs in. None while the shell
     # itself is in the foreground. Refreshed by ``PtyAgentMixin``.
@@ -46,6 +47,7 @@ class PtyInfo:
             "rows": self.rows,
             "pid": self.pid,
             "status": self.status,
+            "exitCode": self.exit_code,
             "agent": self.agent,
             "agentCwd": self.agent_cwd,
         }
@@ -55,6 +57,8 @@ class PtyInfo:
 class PtySession:
     info: PtyInfo
     master_fd: int
+    # Agent command terminals ignore keystrokes from the UI.
+    read_only: bool = False
     buffer: bytearray = field(default_factory=bytearray)
     # FAS-107 X4 Capa 2 · log persistente del output. Diferente de
     # `buffer` (que se drenaba cuando el WS se conectaba). Este SIEMPRE

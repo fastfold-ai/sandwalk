@@ -27,13 +27,13 @@ import {
   PopoverTrigger
 } from '@/components/ui/popover'
 import { copyText } from '@/lib/clipboard'
-import { shortcutLabel } from '@/lib/shortcut-label'
 import { perfCount } from '@/lib/perf-probe'
 import {
   downloadMarkdown,
   formatMessagePopoverDate,
   type RunTokenUsage
 } from '@/lib/sessions'
+import { shortcutLabel } from '@/lib/shortcut-label'
 import { cn } from '@/lib/utils'
 
 function formatSeconds(value: number | null | undefined) {

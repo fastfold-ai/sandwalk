@@ -3,8 +3,8 @@ import { Check, ExternalLink, Plus } from 'lucide-react'
 import { useCallback, useContext, useEffect, useState } from 'react'
 
 import { ExternalAgentIcon } from '@/components/agents/ExternalAgentIcon'
-import { ProviderSummaryCard, RowHint } from '@/components/agents/models-view/ProviderSummaryCard'
 import { ProviderKeyContext, ProviderKeyRow } from '@/components/agents/models-view/ProviderKeyRow'
+import { ProviderSummaryCard, RowHint } from '@/components/agents/models-view/ProviderSummaryCard'
 import { openInSystemBrowser } from '@/lib/desktop'
 
 const PRIVACY_URL = 'https://opencode.ai/docs/zen/#privacy'

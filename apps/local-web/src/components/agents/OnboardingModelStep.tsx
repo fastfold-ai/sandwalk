@@ -1,10 +1,10 @@
 import type { LocalAgentClient } from '@sandwalk/agent-local-client'
-import { ChevronRight } from 'lucide-react'
 import type {
   IntegrationSummary,
   ModelProfile,
   RuntimeSettings
 } from '@sandwalk/agent-ui-core'
+import { ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 
 import { IntegrationIcon } from '@/components/agents/IntegrationIcon'
@@ -17,13 +17,13 @@ import { ChatGPTSignInCard } from './models-view/ChatGPTSignInCard'
 import { ClaudeSubscriptionCard } from './models-view/ClaudeSubscriptionCard'
 import { CursorSubscriptionCard } from './models-view/CursorSubscriptionCard'
 import { GoogleSubscriptionCard } from './models-view/GoogleSubscriptionCard'
+import { GrokSubscriptionCard } from './models-view/GrokSubscriptionCard'
 import { ModelsProfileDialog } from './models-view/models-profile-dialog'
 import { ModelsProfilesSection } from './models-view/models-view-settings-profiles'
 import { applyBackendDefaults } from './models-view/models-view-utils'
-import { useModelsViewProfiles } from './models-view/use-models-view-profiles'
 import { OpenCodeConnectCard } from './models-view/OpenCodeConnectCard'
-import { GrokSubscriptionCard } from './models-view/GrokSubscriptionCard'
-import { PROVIDERS_WITH_PLAN_CARD, ProviderKeyContext } from './models-view/ProviderKeyRow'
+import { ProviderKeyContext,PROVIDERS_WITH_PLAN_CARD } from './models-view/ProviderKeyRow'
+import { useModelsViewProfiles } from './models-view/use-models-view-profiles'
 import { OnboardingModelCloudPanel } from './onboarding/onboarding-model-cloud-panel'
 import { OnboardingModelDefaultPicker } from './onboarding/onboarding-model-default-picker'
 import { LLM_API_KEY_ORDER } from './onboarding/onboarding-model-shared'

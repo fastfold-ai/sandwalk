@@ -10,6 +10,15 @@ from agent.model_catalog.reasoning_support import (
     normalize_reasoning_effort,
 )
 
+EFFORT_LABELS = {
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "xhigh": "Extra High",
+    "max": "Max",
+    "ultra": "Ultra",
+}
+
 
 def format_reasoning_effort_label(*, effort: str | None, fast: bool = False) -> str:
     """Format Effort and optional Fast (matches local-web model badge).
@@ -17,7 +26,8 @@ def format_reasoning_effort_label(*, effort: str | None, fast: bool = False) -> 
     Effort (Low/Medium/High) is always shown. Fast is a separate toggle, so
     when on the label is ``Medium · Fast`` rather than replacing the effort.
     """
-    level = normalize_reasoning_effort(effort, allow_none=False).capitalize()
+    picked = normalize_reasoning_effort(effort, allow_none=False)
+    level = EFFORT_LABELS.get(picked, picked.capitalize())
     if fast:
         return f"{level} · Fast"
     return level

@@ -6,8 +6,10 @@ import {
   MoreHorizontal,
   RefreshCw,
   Save,
+  Search,
   X
 } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import { Button } from '@/components/ui/button'
 import {
@@ -20,6 +22,7 @@ import { shortcutLabel } from '@/lib/shortcut-label'
 
 export function FileActionsHeader({
   path,
+  breadcrumbs,
   canSave,
   dirty,
   saving,
@@ -29,9 +32,12 @@ export function FileActionsHeader({
   onSave,
   onReload,
   onExpand,
+  onFind,
   onClose
 }: {
   path: string
+  /** Shown in place of the bare file name. */
+  breadcrumbs?: ReactNode
   canSave: boolean
   dirty?: boolean
   saving?: boolean
@@ -41,14 +47,17 @@ export function FileActionsHeader({
   onSave: () => void
   onReload?: () => void
   onExpand: () => void
+  onFind?: () => void
   onClose: () => void
 }) {
   const name = path.split('/').at(-1) || path
   return (
-    <div className="flex h-9 shrink-0 items-center gap-2 px-2">
-      <span className="text-foreground/90 min-w-0 flex-1 truncate text-xs">
-        {name}
-      </span>
+    <div className="flex h-9 shrink-0 items-center gap-2 pl-3 pr-2">
+      {breadcrumbs ?? (
+        <span className="text-foreground/90 min-w-0 flex-1 truncate text-xs">
+          {name}
+        </span>
+      )}
       {canSave && (saving || dirty) ? (
         <span className="text-muted-foreground shrink-0 text-[10px]">
           {saving ? 'Saving…' : 'Unsaved'}
@@ -129,33 +138,19 @@ export function FileActionsHeader({
             </button>
           </PopoverContent>
         </Popover>
-        {onReload ? (
+        {onFind ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
             className="size-7"
-            title="Reload file"
-            aria-label="Reload file"
-            disabled={reloading}
-            onClick={onReload}
+            title="Find in file"
+            aria-label="Find in file"
+            onClick={onFind}
           >
-            <RefreshCw
-              className={`size-3.5 ${reloading ? 'animate-spin' : ''}`}
-            />
+            <Search className="size-3.5" />
           </Button>
         ) : null}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-7"
-          title="Download"
-          aria-label="Download"
-          onClick={onDownload}
-        >
-          <Download className="size-3.5" />
-        </Button>
         <Button
           type="button"
           variant="ghost"

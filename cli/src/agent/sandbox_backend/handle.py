@@ -36,20 +36,38 @@ class SandboxHandle:
     # counts from here, so it survives leaving and reopening the chat.
     started_at: float = field(default_factory=time.time)
 
+    @property
+    def sync_manifest(self) -> dict[str, str]:
+        """Hash of each file as last synced with the sandbox, by relative path.
+
+        Lets a pull copy back only what the sandbox changed, so a file edited
+        locally in the meantime is not overwritten with the sandbox's old copy.
+        """
+        manifest = self.extras.get("sync_manifest")
+        if not isinstance(manifest, dict):
+            manifest = {}
+            self.extras["sync_manifest"] = manifest
+        return manifest
+
     def pull(self) -> int:
         if self.kind != "modal":
             return 0
         # Prefer the Modal default when wrapped in CompositeBackend.
         target = getattr(self.backend, "default", self.backend)
-        return pull_tree(target, self.workspace_root)
+        return pull_tree(target, self.workspace_root, manifest=self.sync_manifest)
 
     def push(self, relative_paths: list[str] | None = None) -> int:
         if self.kind != "modal":
             return 0
         target = getattr(self.backend, "default", self.backend)
         if relative_paths:
-            return push_paths(target, self.workspace_root, relative_paths)
-        return push_tree(target, self.workspace_root)
+            return push_paths(
+                target,
+                self.workspace_root,
+                relative_paths,
+                manifest=self.sync_manifest,
+            )
+        return push_tree(target, self.workspace_root, manifest=self.sync_manifest)
 
     def terminate(self) -> None:
         if self.kind != "modal" or self.modal_sandbox is None:
@@ -207,4 +225,4 @@ def push_paths_for_session(
     # Prefer the live handle workspace; fall back to caller root.
     root = handle.workspace_root or str(local_root)
     target = getattr(handle.backend, "default", handle.backend)
-    return push_paths(target, root, relative_paths)
+    return push_paths(target, root, relative_paths, manifest=handle.sync_manifest)

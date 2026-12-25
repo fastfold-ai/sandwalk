@@ -17,14 +17,20 @@ import {
   useState
 } from 'react'
 import type { ImperativePanelHandle } from 'react-resizable-panels'
-import { matchPath, type NavigateFunction,useLocation } from 'react-router-dom'
+import { matchPath, type NavigateFunction, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import { AgentComposerSlot } from '@/components/agents/AgentComposerSlot'
 import { ChatTilingContainer } from '@/components/agents/ChatTilingContainer'
-import { CodingChrome } from '@/components/agents/coding/CodingChrome'
+import { PanelTerminalSurface } from '@/components/agents/coding/PanelTerminalSurface'
+import { folderName,SessionRepoBar } from '@/components/agents/coding/SessionRepoBar'
 import { fileChipToken } from '@/components/agents/composer-parts'
-import { SessionPanelRail } from '@/components/agents/session-panel-rail'
+import { DiffPanel } from '@/components/agents/diff/DiffPanel'
+import {
+  PanelAppRail,
+  PanelLauncher,
+  PanelSurfaceTabs,
+  type PanelTab} from '@/components/agents/panel-surface-tabs'
 import { useSessionSiteAutoPreview } from '@/components/agents/sites/use-session-site-auto-preview'
 import { TerminalPlaceholder } from '@/components/agents/terminal-layer'
 import { type TranscriptTool } from '@/components/agents/ToolCard'
@@ -39,16 +45,38 @@ import {
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { useAppTerminals } from '@/hooks/useAppTerminals'
 import { buildGridTree } from '@/hooks/useChatTiling'
+import { useCodingFeatures } from '@/hooks/useCodingFeatures'
 import { useIsNarrowWindow } from '@/hooks/useIsNarrowWindow'
 import type { PerSessionChatStateArgs } from '@/hooks/usePerSessionChatState'
 import { useStableHandlers } from '@/hooks/useStableHandlers'
 import {
+  ADD_TERMINAL_TO_CHAT_EVENT,
+  type AddTerminalToChatDetail,
+  agentTerminalsForChat,
+  OPEN_AGENT_TERMINAL_EVENT,
+  type OpenAgentTerminalDetail
+} from '@/lib/agent-terminals'
+import {
   dropUnbalancedPanelLayouts,
   SESSION_PANELS_AUTO_SAVE_ID
 } from '@/lib/app-storage'
-import { isBlankCanvasSessionId, isDraftAgentSessionId } from '@/lib/draft-agent'
+import { isLocalBackendUrl, readStoredBackendUrl } from '@/lib/backend-url'
+import {
+  OPEN_IN_BROWSER_PANEL_EVENT,
+  type OpenInBrowserPanelDetail,
+  useBrowserPanel
+} from '@/lib/browser-panel'
+import {
+  isBlankCanvasSessionId,
+  isDraftAgentSessionId
+} from '@/lib/draft-agent'
+import { useDraftRepository } from '@/lib/draft-repository'
 import { getMonitorFingerprint } from '@/lib/monitor-fingerprint'
-import { cliHarnessPreset, type PaneSplitDirection, type PaneSplitTarget } from '@/lib/pane-split'
+import {
+  cliHarnessPreset,
+  type PaneSplitDirection,
+  type PaneSplitTarget
+} from '@/lib/pane-split'
 import { perfCount } from '@/lib/perf-probe'
 import { planCardFromPath, startPlanBuild } from '@/lib/plan-build'
 import { type SessionChatState } from '@/lib/sessions'
@@ -206,10 +234,9 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
     '/terminals/:terminalId',
     location.pathname
   )
-  const terminalId =
-    terminalRouteMatch?.params.terminalId?.startsWith('term_')
-      ? terminalRouteMatch.params.terminalId
-      : null
+  const terminalId = terminalRouteMatch?.params.terminalId?.startsWith('term_')
+    ? terminalRouteMatch.params.terminalId
+    : null
   // FAS-107 GF9: clear activity dot when the terminal becomes the active
   // pane. New output only counts as "unseen" while it lives elsewhere.
   useEffect(() => {
@@ -394,10 +421,29 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
   const asSheet = Boolean(activeGroup) && isNarrow
   const isDraft = isDraftAgentSessionId(sessionId)
   const inProject = Boolean(activeProjectId)
+  const draftRepository = useDraftRepository(state => state.repository)
+  // A new chat under a repository has a folder before the session exists.
+  const draftHasFolder =
+    inProject || Boolean(draftRepository && draftRepository.exists)
   const requestedSiteId = new URLSearchParams(location.search).get('site')
-  const [panelView, setPanelView] = useState<'files' | 'preview'>(() =>
-    requestedSiteId ? 'preview' : 'files'
+  const [panelTabs, setPanelTabs] = useState<PanelTab[]>([])
+  const [activePanelTab, setActivePanelTab] = useState<PanelTab>(
+    requestedSiteId ? 'browser' : 'files'
   )
+  const [panelTerminalId, setPanelTerminalId] = useState<string | null>(null)
+  const [panelAgentTerminalIds, setPanelAgentTerminalIds] = useState<string[]>(
+    []
+  )
+  const [activePanelTerminalId, setActivePanelTerminalId] = useState<
+    string | null
+  >(null)
+  const openPanelTabRef = useRef<(tab: PanelTab) => void>(() => undefined)
+  const panelView: 'files' | 'preview' =
+    activePanelTab === 'browser' ? 'preview' : 'files'
+  const setPanelView = (view: 'files' | 'preview') => {
+    openPanelTabRef.current(view === 'preview' ? 'browser' : 'files')
+  }
+  const codingEnabled = useCodingFeatures(client)
   const showSitePreview = useCallback(() => {
     setPanelView('preview')
     setFilesPanelCollapsed(false)
@@ -423,15 +469,25 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
     setDraftWorkspaceSessionId(null)
   }, [activeProjectId, draftReset, isDraft, setDraftWorkspaceSessionId])
 
+  // Opening a file from Changes or the transcript has to leave the diff view,
+  // or the Files panel never mounts and the path request is dropped.
+  useEffect(() => {
+    if (!pendingOpenPath) return
+    setPanelTabs(current =>
+      current.includes('files') ? current : [...current, 'files']
+    )
+    setActivePanelTab('files')
+    setFilesPanelCollapsed(false)
+  }, [pendingOpenPath, setFilesPanelCollapsed])
+
   const prevSessionIdRef = useRef<string | null>(null)
   useLayoutEffect(() => {
-    setPanelView(requestedSiteId ? 'preview' : 'files')
+    setPanelTabs(requestedSiteId ? ['browser'] : [])
+    setActivePanelTab(requestedSiteId ? 'browser' : 'files')
+    setPanelTerminalId(null)
     if (requestedSiteId) {
       setFilesPanelCollapsed(false)
-    } else if (
-      isDraft &&
-      prevSessionIdRef.current !== sessionId
-    ) {
+    } else if (isDraft && prevSessionIdRef.current !== sessionId) {
       // Entering New Agent (or first paint on draft): Files closed.
       setFilesPanelCollapsed(true)
     }
@@ -469,7 +525,9 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
   const workspaceSessionId = isDraft ? draftWorkspaceSessionId : sessionId
   // Host terminal only when draft is outside a project.
   const showWorkspaceFiles =
-    canShowFilesPanel && Boolean(workspaceSessionId) && (!isDraft || inProject)
+    canShowFilesPanel &&
+    Boolean(workspaceSessionId) &&
+    (!isDraft || draftHasFolder)
   // The Files panel mounts after `workspaceSessionId` resolves, i.e. after
   // the collapse effect in `useAppPanelPersistence` already ran for this
   // session. Without this it paints open at `defaultSize` and only
@@ -477,8 +535,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
   // split (and refits every terminal) on the first pane click.
   const filesPanelMounted = showWorkspaceFiles && !asSheet
   // Default sizes must sum to 100 or react-resizable-panels warns.
-  const filesDefaultSize =
-    filesPanelMounted && !filesPanelCollapsed ? 35 : 0
+  const filesDefaultSize = filesPanelMounted && !filesPanelCollapsed ? 35 : 0
   const chatDefaultSize = filesDefaultSize === 0 ? 100 : 65
   const closeFilesPanel = useCallback(() => {
     setFilesPanelCollapsed(true)
@@ -500,8 +557,11 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
       // gives the panel a width. Resize it shut in that case.
       if (panel.getSize() > 1) panel.collapse()
       if (panel.getSize() > 1) panel.resize(0)
-    } else if (panel.isCollapsed()) {
+    } else if (panel.isCollapsed() || panel.getSize() < 46) {
+      // The file preview sits beside the tree, so the panel needs about
+      // half the session width or the code wraps into a narrow strip.
       panel.expand()
+      if (panel.getSize() < 46) panel.resize(50)
     }
   }, [filesPanelMounted, filesPanelCollapsed, filesPanelRef])
 
@@ -523,8 +583,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
    */
   const buildSplitHeaderProps = useCallback(
     (chatId: string, focused: boolean, onFocusPanel: () => void) => {
-      const chatSession =
-        allSessions.find(item => item.id === chatId) || null
+      const chatSession = allSessions.find(item => item.id === chatId) || null
       return {
         session: chatSession,
         focused,
@@ -571,8 +630,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
           navigate(`/agents/${target.id}?inspect=1`),
         onArchive: (target: AgentSession) =>
           void updateSession(target, {
-            organizeLabel:
-              target.organizeLabel === 'archive' ? null : 'archive'
+            organizeLabel: target.organizeLabel === 'archive' ? null : 'archive'
           }),
         onMoveToProject: (target: AgentSession, projectId: string | null) =>
           void updateSession(target, { projectId }),
@@ -629,8 +687,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
   })
   const buildSplitMountProps = useCallback(
     (chatId: string) => {
-      const chatSession =
-        allSessions.find(item => item.id === chatId) || null
+      const chatSession = allSessions.find(item => item.id === chatId) || null
       return {
         perSessionArgs: {
           ...perSessionBaseArgs,
@@ -647,77 +704,228 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
     return (
       <div className="relative flex h-full min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-8 px-6">
         <div className="flex w-full max-w-[44rem] flex-col items-start gap-8 px-5">
-        <SandwalkMark className="text-foreground/80 h-16 w-16 self-center" />
-        <EmptyStartActions
-          className="justify-center"
-          onPlan={() => {
-            requestPlanMode(true)
-            navigate('/agents/new')
-          }}
-          onNewAgent={() => navigate('/agents/new')}
-          onTerminal={() => {
-            void (async () => {
-              try {
-                const term = await client.createTerminal({
-                  projectId: activeProjectId ?? null
-                })
-                addTerminalOptimistic(term)
-                openSessionTab(term.id)
-                navigate(`/terminals/${term.id}`)
-              } catch (err) {
-                console.error('createTerminal (blank) failed', err)
-              }
-            })()
-          }}
-          onSkills={() => {
-            openPlusMenu('skills')
-            navigate('/agents/new')
-          }}
-          onSandbox={() => {
-            openPlusMenu('sandbox')
-            navigate('/agents/new')
-          }}
-        />
+          <SandwalkMark className="text-foreground/80 h-16 w-16 self-center" />
+          <EmptyStartActions
+            className="justify-center"
+            onPlan={() => {
+              requestPlanMode(true)
+              navigate('/agents/new')
+            }}
+            onNewAgent={() => navigate('/agents/new')}
+            onTerminal={() => {
+              void (async () => {
+                try {
+                  const term = await client.createTerminal({
+                    projectId: activeProjectId ?? null
+                  })
+                  addTerminalOptimistic(term)
+                  openSessionTab(term.id)
+                  navigate(`/terminals/${term.id}`)
+                } catch (err) {
+                  console.error('createTerminal (blank) failed', err)
+                }
+              })()
+            }}
+            onSkills={() => {
+              openPlusMenu('skills')
+              navigate('/agents/new')
+            }}
+            onSandbox={() => {
+              openPlusMenu('sandbox')
+              navigate('/agents/new')
+            }}
+          />
         </div>
         <EmptyStartTip className="absolute inset-x-0 bottom-8" />
       </div>
     )
   }
 
-  const openTerminalBeside = () => {
-    const source = terminalId ?? sessionId
-    if (!source || !onSplitPane) return
-    // Horizontal split: this chat on the left, a new terminal on the right.
-    onSplitPane(source, 'horizontal', 'terminal')
-  }
-  const panelRail = !activeGroup && !isDraft ? (
-    <SessionPanelRail
-      filesOpen={showWorkspaceFiles && !filesPanelCollapsed && panelView === 'files'}
-      previewOpen={
-        showWorkspaceFiles && !filesPanelCollapsed && panelView === 'preview'
+  const openPanelTab = (tab: PanelTab) => {
+    void (async () => {
+      // The plus menu is visible on a repository draft before the session exists.
+      if (isDraft) {
+        const id = await prepareDraftWorkspace()
+        if (!id) return
+      } else if (!canShowFilesPanel) {
+        return
       }
-      onToggleFiles={() => {
-        if (!showWorkspaceFiles) return
-        if (!filesPanelCollapsed && panelView === 'files') closeFilesPanel()
-        else {
-          setPanelView('files')
-          setFilesPanelCollapsed(false)
+      if (tab === 'terminal' && !panelTerminalId) {
+        try {
+          const term = await client.createTerminal({
+            projectId: activeProjectId ?? null,
+            workspacePath:
+              session?.worktreePath || session?.workspacePath || null,
+            originChatId: isDraft ? null : sessionId
+          })
+          addTerminalOptimistic(term)
+          setPanelTerminalId(term.id)
+          setActivePanelTerminalId(current => current ?? term.id)
+        } catch (err) {
+          console.error('createTerminal (panel) failed', err)
+          toast.error('Could not open a terminal.')
+          return
         }
-      }}
-      onTogglePreview={() => {
-        if (!showWorkspaceFiles) return
-        if (!filesPanelCollapsed && panelView === 'preview') closeFilesPanel()
-        else {
-          setPanelView('preview')
-          setFilesPanelCollapsed(false)
-        }
-      }}
-      onOpenTerminal={onSplitPane ? openTerminalBeside : undefined}
-    />
-  ) : null
+      }
+      setPanelTabs(current =>
+        current.includes(tab) ? current : [...current, tab]
+      )
+      setActivePanelTab(tab)
+      setFilesPanelCollapsed(false)
+    })()
+  }
+  openPanelTabRef.current = openPanelTab
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const detail = (event as CustomEvent<OpenAgentTerminalDetail>).detail
+      if (!detail || (sessionId && detail.sessionId && detail.sessionId !== sessionId)) {
+        return
+      }
+      if (detail.terminalId) {
+        setPanelAgentTerminalIds(current =>
+          current.includes(detail.terminalId)
+            ? current
+            : [...current, detail.terminalId]
+        )
+        setActivePanelTerminalId(detail.terminalId)
+        addTerminalOptimistic({
+          id: detail.terminalId,
+          title: detail.command || 'Command',
+          titleSource: 'auto',
+          projectId: activeProjectId ?? null,
+          workspacePath: session?.workspacePath ?? null,
+          shell: null,
+          originChatId: sessionId,
+          slotKey: sessionId ? `agent:${sessionId}` : 'agent:',
+          status: 'running',
+          organizeLabel: null,
+          lastActivityAt: null,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        })
+      }
+      openPanelTabRef.current('terminal')
+    }
+    const onAdd = (event: Event) => {
+      const detail = (event as CustomEvent<AddTerminalToChatDetail>).detail
+      const text = detail?.text?.trim()
+      if (!text) return
+      setComposer(current => {
+        const block = text
+          .split('\n')
+          .map(line => `> ${line}`)
+          .join('\n')
+        return `${current}${current && !current.endsWith('\n') ? '\n' : ''}${block}\n`
+      })
+    }
+    window.addEventListener(OPEN_AGENT_TERMINAL_EVENT, onOpen)
+    window.addEventListener(ADD_TERMINAL_TO_CHAT_EVENT, onAdd)
+    return () => {
+      window.removeEventListener(OPEN_AGENT_TERMINAL_EVENT, onOpen)
+      window.removeEventListener(ADD_TERMINAL_TO_CHAT_EVENT, onAdd)
+    }
+  }, [
+    activeProjectId,
+    addTerminalOptimistic,
+    session?.workspacePath,
+    sessionId,
+    setComposer
+  ])
+  const showAppsPanel = () => {
+    void (async () => {
+      if (isDraft) {
+        const id = await prepareDraftWorkspace()
+        if (!id) return
+      } else if (!canShowFilesPanel) {
+        return
+      }
+      setFilesPanelCollapsed(false)
+    })()
+  }
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const meta = event.metaKey || event.ctrlKey
+      if (!meta || event.altKey) return
+      const target = event.target
+      if (
+        target instanceof HTMLElement &&
+        target.closest('input, textarea, [contenteditable="true"]')
+      ) {
+        return
+      }
+      const key = event.key.toLowerCase()
+      if (key === 'g' && !event.shiftKey) {
+        event.preventDefault()
+        openPanelTabRef.current('files')
+      } else if (key === 'e' && !event.shiftKey) {
+        event.preventDefault()
+        openPanelTabRef.current('changes')
+      } else if (
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.code === 'Backquote'
+      ) {
+        event.preventDefault()
+        openPanelTabRef.current('terminal')
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+  const closePanelTab = (tab: PanelTab) => {
+    setPanelTabs(current => {
+      const next = current.filter(item => item !== tab)
+      // Closing the last surface returns to the apps launcher.
+      if (next.length > 0 && activePanelTab === tab) {
+        setActivePanelTab(next[next.length - 1])
+      }
+      return next
+    })
+  }
+  const openSurface = (view: 'files' | 'preview' | 'diff') => {
+    openPanelTab(
+      view === 'diff' ? 'changes' : view === 'preview' ? 'browser' : 'files'
+    )
+  }
+  // A link to a local dev server in this chat opens in its browser panel.
+  const rootRef = useRef<HTMLDivElement | null>(null)
+  const canOpenInBrowserPanel =
+    codingEnabled &&
+    showWorkspaceFiles &&
+    !activeGroup &&
+    !isDraft &&
+    Boolean(sessionId) &&
+    isLocalBackendUrl(readStoredBackendUrl())
+  useEffect(() => {
+    const root = rootRef.current
+    if (!root || !canOpenInBrowserPanel || !sessionId) return
+    const onOpen = (event: Event) => {
+      const url = (event as CustomEvent<OpenInBrowserPanelDetail>).detail?.url
+      if (!url) return
+      event.preventDefault()
+      useBrowserPanel.getState().show(sessionId, { kind: 'url', url })
+      openPanelTabRef.current('browser')
+    }
+    root.addEventListener(OPEN_IN_BROWSER_PANEL_EVENT, onOpen)
+    return () => root.removeEventListener(OPEN_IN_BROWSER_PANEL_EVENT, onOpen)
+  }, [canOpenInBrowserPanel, sessionId, setFilesPanelCollapsed])
+
+  const repositoryName =
+    folderName(session?.worktreePath || session?.workspacePath) ||
+    draftRepository?.name ||
+    null
+  const panelRail =
+    !activeGroup && (!isDraft || draftHasFolder) && filesPanelCollapsed ? (
+      <PanelAppRail
+        codingEnabled={codingEnabled}
+        repositoryName={repositoryName}
+        onOpen={tab => openPanelTabRef.current(tab)}
+        onShowApps={showAppsPanel}
+      />
+    ) : null
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={rootRef} className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       {/*
         Header (tab strip + top action bar) lives OUTSIDE the horizontal
         ResizablePanelGroup so the workspace panel opens BELOW the tabs,
@@ -727,7 +935,10 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
         sidebarCollapsed={sidebarCollapsed}
         setSidebarCollapsed={setSidebarCollapsed}
         openTabs={openTabs
-          .filter((item): item is Extract<typeof item, { kind: 'chat' }> => item.kind === 'chat')
+          .filter(
+            (item): item is Extract<typeof item, { kind: 'chat' }> =>
+              item.kind === 'chat'
+          )
           .map(item => item.session)}
         openTabIds={openTabIds}
         sessionId={sessionId}
@@ -754,7 +965,9 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
         filesPanelCollapsed={filesPanelCollapsed}
         setFilesPanelCollapsed={setFilesPanelCollapsed}
         panelView={panelView}
-        setPanelView={setPanelView}
+        setPanelView={view =>
+          openPanelTabRef.current(view === 'preview' ? 'browser' : 'files')
+        }
         onPrepareDraftWorkspace={async () => {
           await prepareDraftWorkspace()
         }}
@@ -850,7 +1063,8 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
               data-pane-kind="terminal"
             >
               {panelRail}
-              {!terminalsLoading && !terminals.some(item => item.id === terminalId) ? (
+              {!terminalsLoading &&
+              !terminals.some(item => item.id === terminalId) ? (
                 <div className="text-muted-foreground flex h-full items-center justify-center px-6 text-center text-sm">
                   This terminal is closed.
                 </div>
@@ -899,132 +1113,270 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
               onMoveTerminalToProject={handleMoveTerminalToProjectLocal}
             />
           ) : (
-          <main className="relative flex h-full min-w-0 flex-col">
-            {panelRail}
-            <CodingChrome client={client} session={session} />
-            <SessionChatBody
-            client={client}
-            navigate={navigate}
-            sessionId={sessionId}
-            session={session}
-            isInspect={isInspect}
-            messages={messages}
-            tools={tools}
-            messagesLoaded={messagesLoaded}
-            runActive={runActive}
-            showChatSkeleton={showChatSkeleton}
-            agentComposerSlotProps={{
-              ...agentComposerSlotProps,
-              onEnsureWorkspaceFiles: ensureWorkspaceForMentions
-            }}
-            projects={projects}
-            recentProjectIds={recentProjectIds}
-            activeProjectId={activeProjectId}
-            onNewProject={onNewProject}
-            selectAllProjects={selectAllProjects}
-            selectProjectScope={selectProjectScope}
-            updateSession={updateSession}
-            chatScrollRef={chatScrollRef}
-            chatEndRef={chatEndRef}
-            conversationTimeline={conversationTimeline}
-            expandedToolRunKeys={expandedToolRunKeys}
-            patchChat={patchChat}
-            runIdByMessageId={runIdByMessageId}
-            usageByRunId={usageByRunId}
-            copiedMessageId={copiedMessageId}
-            setCopiedMessageId={setCopiedMessageId}
-            activeRunTools={activeRunTools}
-            activeRunTodos={activeRunTodos}
-            activeBuildPlan={activeBuildPlan}
-            builtPlanPaths={builtPlanPaths}
-            liveDelta={liveDelta}
-            pendingApproval={pendingApproval}
-            approvalSubmitting={approvalSubmitting}
-            onSubmitApprovals={onSubmitApprovals}
-            showScrollToBottom={showScrollToBottom}
-            scrollChatToBottom={scrollChatToBottom}
-            setFilesPanelCollapsed={setFilesPanelCollapsed}
-            setPendingOpenPath={setPendingOpenPath}
-            error={error}
-          />
-        </main>
-          )}
-      </ResizablePanel>
-      {canShowFilesPanel && showWorkspaceFiles && !asSheet ? (
-        <>
-          <ResizableHandle
-            className={cn(
-              'w-px bg-transparent after:bg-transparent',
-              filesPanelCollapsed && 'pointer-events-none opacity-0'
-            )}
-          />
-          <ResizablePanel
-            id="files"
-            order={2}
-            ref={filesPanelRef}
-            collapsible
-            collapsedSize={0}
-            // Mount collapsed when state says so; otherwise the first paint
-            // is open and the collapse effect costs a second layout pass
-            // over every pane in the split.
-            defaultSize={filesDefaultSize}
-            minSize={20}
-            maxSize={55}
-            onCollapse={() => setFilesPanelCollapsed(true)}
-            onExpand={() => {
-              // Do not materialize here. Project drafts mount this panel with
-              // defaultSize>0, which fires onExpand before layout collapse —
-              // that used to create an empty session on every New Agent click.
-              // Files / Terminal / upload / send call prepareDraftWorkspace.
-              setFilesPanelCollapsed(current => (current ? true : false))
-            }}
-            className="relative z-30 min-w-0"
-          >
-            {activeGroup && workspaceSessionId ? (
-              <div className="border-border/60 bg-background/95 flex items-center gap-1.5 border-b px-3 py-1.5 text-[11px]">
-                <span className="text-foreground truncate font-medium">
-                  {allSessions.find(s => s.id === workspaceSessionId)?.title ||
-                    'Untitled'}
-                </span>
-              </div>
-            ) : null}
-            {showWorkspaceFiles && workspaceSessionId ? (
-              <WorkspacePanel
+            <main
+              className={cn(
+                'relative flex h-full min-w-0 flex-col',
+                panelRail && 'pr-10'
+              )}
+            >
+              {panelRail}
+              {codingEnabled && (!isDraft || draftHasFolder) ? (
+                <SessionRepoBar
+                  client={client}
+                  session={session}
+                  draftName={draftRepository?.name ?? null}
+                  draftBranch={draftRepository?.branch ?? null}
+                />
+              ) : null}
+              <SessionChatBody
+                onOpenDiff={() => openSurface('diff')}
                 client={client}
-                sessionId={workspaceSessionId}
-                workspacePath={isDraft ? null : session?.workspacePath ?? null}
-                workspaceVersion={workspaceVersion}
+                navigate={navigate}
+                sessionId={sessionId}
+                session={session}
+                isInspect={isInspect}
+                messages={messages}
+                tools={tools}
+                messagesLoaded={messagesLoaded}
                 runActive={runActive}
-                openPathRequest={pendingOpenPath}
-                onOpenPathRequestHandled={() => setPendingOpenPath(null)}
-                onAddToChat={(path, kind) => {
-                  setComposer(
-                    current => `${current}${fileChipToken(path, kind)}`
-                  )
-                  setComposerFiles([])
+                showChatSkeleton={showChatSkeleton}
+                agentComposerSlotProps={{
+                  ...agentComposerSlotProps,
+                  onEnsureWorkspaceFiles: ensureWorkspaceForMentions
                 }}
-                onBuildPlan={path => {
-                  void startPlanBuild({
-                    sessionId: workspaceSessionId,
-                    plan: planCardFromPath(path),
-                    patchChat,
-                    client,
-                    setRuntimeSettings:
-                      agentComposerSlotProps.setRuntimeSettings,
-                    handleComposerSend:
-                      agentComposerSlotProps.handleComposerSend
-                  })
-                }}
-                onTogglePanel={closeFilesPanel}
-                panelView={panelView}
-                siteId={requestedSiteId}
+                projects={projects}
+                recentProjectIds={recentProjectIds}
+                activeProjectId={activeProjectId}
+                onNewProject={onNewProject}
+                selectAllProjects={selectAllProjects}
+                selectProjectScope={selectProjectScope}
+                updateSession={updateSession}
+                chatScrollRef={chatScrollRef}
+                chatEndRef={chatEndRef}
+                conversationTimeline={conversationTimeline}
+                expandedToolRunKeys={expandedToolRunKeys}
+                patchChat={patchChat}
+                runIdByMessageId={runIdByMessageId}
+                usageByRunId={usageByRunId}
+                copiedMessageId={copiedMessageId}
+                setCopiedMessageId={setCopiedMessageId}
+                activeRunTools={activeRunTools}
+                activeRunTodos={activeRunTodos}
+                activeBuildPlan={activeBuildPlan}
+                builtPlanPaths={builtPlanPaths}
+                liveDelta={liveDelta}
+                pendingApproval={pendingApproval}
+                approvalSubmitting={approvalSubmitting}
+                onSubmitApprovals={onSubmitApprovals}
+                showScrollToBottom={showScrollToBottom}
+                scrollChatToBottom={scrollChatToBottom}
+                setFilesPanelCollapsed={setFilesPanelCollapsed}
+                setPendingOpenPath={setPendingOpenPath}
+                error={error}
               />
-            ) : null}
-          </ResizablePanel>
-        </>
-      ) : null}
+            </main>
+          )}
+        </ResizablePanel>
+        {canShowFilesPanel && showWorkspaceFiles && !asSheet ? (
+          <>
+            <ResizableHandle
+              className={cn(
+                'w-px bg-transparent after:bg-transparent',
+                filesPanelCollapsed && 'pointer-events-none opacity-0'
+              )}
+            />
+            <ResizablePanel
+              id="files"
+              order={2}
+              ref={filesPanelRef}
+              collapsible
+              collapsedSize={0}
+              // Mount collapsed when state says so; otherwise the first paint
+              // is open and the collapse effect costs a second layout pass
+              // over every pane in the split.
+              defaultSize={filesDefaultSize}
+              minSize={36}
+              maxSize={55}
+              onCollapse={() => setFilesPanelCollapsed(true)}
+              onExpand={() => {
+                // Do not materialize here. Project drafts mount this panel with
+                // defaultSize>0, which fires onExpand before layout collapse —
+                // that used to create an empty session on every New Agent click.
+                // Files / Terminal / upload / send call prepareDraftWorkspace.
+                setFilesPanelCollapsed(current => (current ? true : false))
+              }}
+              className="relative z-10 min-w-0"
+            >
+              {activeGroup && workspaceSessionId ? (
+                <div className="border-border/60 bg-background/95 flex items-center gap-1.5 border-b px-3 py-1.5 text-[11px]">
+                  <span className="text-foreground truncate font-medium">
+                    {allSessions.find(s => s.id === workspaceSessionId)
+                      ?.title || 'Untitled'}
+                  </span>
+                </div>
+              ) : null}
+              {showWorkspaceFiles && workspaceSessionId && !filesPanelCollapsed ? (
+                <div className="flex h-full min-h-0 flex-col">
+                  <PanelSurfaceTabs
+                    tabs={panelTabs}
+                    active={activePanelTab}
+                    codingEnabled={codingEnabled}
+                    repositoryName={repositoryName}
+                    onSelect={setActivePanelTab}
+                    onCloseTab={closePanelTab}
+                    onOpen={tab => openPanelTabRef.current(tab)}
+                    onClosePanel={closeFilesPanel}
+                  />
+                  <div className="relative min-h-0 flex-1">
+                    {panelTabs.length === 0 ? (
+                      <PanelLauncher
+                        codingEnabled={codingEnabled}
+                        onOpen={tab => openPanelTabRef.current(tab)}
+                      />
+                    ) : null}
+                    {panelTabs.includes('changes') ? (
+                      <div
+                        className={
+                          activePanelTab === 'changes' ? 'h-full' : 'hidden'
+                        }
+                      >
+                        <DiffPanel
+                          client={client}
+                          sessionId={workspaceSessionId}
+                          onOpenFile={path => setPendingOpenPath(path)}
+                          onAddLineRef={(path, line) => {
+                            setComposer(current => {
+                              const token = fileChipToken(path, 'file', line)
+                              const gap =
+                                current && !/\s$/.test(current) ? ' ' : ''
+                              return `${current}${gap}${token} `
+                            })
+                          }}
+                          onQuote={text => {
+                            setComposer(
+                              current =>
+                                `${current}${current ? '\n' : ''}${text}`
+                            )
+                          }}
+                        />
+                      </div>
+                    ) : null}
+                    {panelTabs.includes('files') ? (
+                      <div
+                        className={
+                          activePanelTab === 'files' ? 'h-full' : 'hidden'
+                        }
+                      >
+                        <WorkspacePanel
+                          client={client}
+                          sessionId={workspaceSessionId}
+                          workspacePath={
+                            isDraft ? null : session?.workspacePath ?? null
+                          }
+                          workspaceVersion={workspaceVersion}
+                          runActive={runActive}
+                          openPathRequest={pendingOpenPath}
+                          onOpenPathRequestHandled={() =>
+                            setPendingOpenPath(null)
+                          }
+                          onAddToChat={(path, kind) => {
+                            setComposer(
+                              current =>
+                                `${current}${fileChipToken(path, kind)}`
+                            )
+                            setComposerFiles([])
+                          }}
+                          onBuildPlan={path => {
+                            void startPlanBuild({
+                              sessionId: workspaceSessionId,
+                              plan: planCardFromPath(path),
+                              patchChat,
+                              client,
+                              setRuntimeSettings:
+                                agentComposerSlotProps.setRuntimeSettings,
+                              handleComposerSend:
+                                agentComposerSlotProps.handleComposerSend
+                            })
+                          }}
+                          panelView="files"
+                          browserEnabled={codingEnabled}
+                          siteId={requestedSiteId}
+                        />
+                      </div>
+                    ) : null}
+                    {panelTabs.includes('browser') ? (
+                      <div
+                        className={
+                          activePanelTab === 'browser'
+                            ? 'flex h-full flex-col'
+                            : 'hidden'
+                        }
+                      >
+                        <WorkspacePanel
+                          client={client}
+                          sessionId={workspaceSessionId}
+                          workspacePath={
+                            isDraft ? null : session?.workspacePath ?? null
+                          }
+                          workspaceVersion={workspaceVersion}
+                          runActive={runActive}
+                          onAddToChat={(path, kind) => {
+                            setComposer(
+                              current =>
+                                `${current}${fileChipToken(path, kind)}`
+                            )
+                            setComposerFiles([])
+                          }}
+                          panelView="preview"
+                          browserEnabled={codingEnabled}
+                          siteId={requestedSiteId}
+                        />
+                      </div>
+                    ) : null}
+                    {panelTabs.includes('terminal') ? (
+                      <div
+                        className={
+                          activePanelTab === 'terminal' ? 'h-full' : 'hidden'
+                        }
+                      >
+                        <PanelTerminalSurface
+                          terminals={[
+                            ...(panelTerminalId
+                              ? terminals.filter(
+                                  terminal => terminal.id === panelTerminalId
+                                )
+                              : []),
+                            ...agentTerminalsForChat(terminals, sessionId).filter(
+                              terminal =>
+                                panelAgentTerminalIds.includes(terminal.id) ||
+                                terminal.originChatId === sessionId
+                            )
+                          ].filter(
+                            (terminal, index, rows) =>
+                              rows.findIndex(row => row.id === terminal.id) ===
+                              index
+                          )}
+                          activeId={
+                            activePanelTerminalId ||
+                            panelTerminalId ||
+                            panelAgentTerminalIds[0] ||
+                            null
+                          }
+                          onSelect={setActivePanelTerminalId}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              ) : null}
+            </ResizablePanel>
+          </>
+        ) : null}
       </ResizablePanelGroup>
-      {canShowFilesPanel && showWorkspaceFiles && asSheet && workspaceSessionId ? (
+      {canShowFilesPanel &&
+      showWorkspaceFiles &&
+      asSheet &&
+      workspaceSessionId ? (
         <Sheet
           open={!filesPanelCollapsed}
           onOpenChange={open => setFilesPanelCollapsed(!open)}
@@ -1050,9 +1402,7 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
               openPathRequest={pendingOpenPath}
               onOpenPathRequestHandled={() => setPendingOpenPath(null)}
               onAddToChat={(path, kind) => {
-                setComposer(
-                  current => `${current}${fileChipToken(path, kind)}`
-                )
+                setComposer(current => `${current}${fileChipToken(path, kind)}`)
                 setComposerFiles([])
               }}
               onBuildPlan={path => {
@@ -1061,14 +1411,13 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
                   plan: planCardFromPath(path),
                   patchChat,
                   client,
-                  setRuntimeSettings:
-                    agentComposerSlotProps.setRuntimeSettings,
-                  handleComposerSend:
-                    agentComposerSlotProps.handleComposerSend
+                  setRuntimeSettings: agentComposerSlotProps.setRuntimeSettings,
+                  handleComposerSend: agentComposerSlotProps.handleComposerSend
                 })
               }}
               onTogglePanel={closeFilesPanel}
               panelView={panelView}
+              browserEnabled={codingEnabled}
               siteId={requestedSiteId}
             />
           </SheetContent>

@@ -10,6 +10,7 @@ import {
   openDesktopWindow
 } from '@/lib/desktop'
 import { openDesktopRecent } from '@/lib/open-desktop-recent'
+import { OPEN_REMOTE_EVENT, type OpenRemoteDetail } from '@/lib/open-remote'
 import { persistRememberedApiKey } from '@/lib/remembered-auth'
 import { resolveBackendApiKey } from '@/lib/resolve-backend-api-key'
 
@@ -26,8 +27,27 @@ export function useDesktopWindowMenu(options?: {
   const { checkForUpdate } = useDesktopUpdate()
   const [remoteOpen, setRemoteOpen] = useState(false)
   const [remoteInitialUrl, setRemoteInitialUrl] = useState<string | null>(null)
+  const [remoteInitialSshTarget, setRemoteInitialSshTarget] = useState<
+    string | null
+  >(null)
+  const [remoteContinueSessionId, setRemoteContinueSessionId] = useState<
+    string | null
+  >(null)
   const hideLauncherRef = useRef(Boolean(options?.hideLauncherAfterOpen))
   hideLauncherRef.current = Boolean(options?.hideLauncherAfterOpen)
+
+  // The "Run on" picker asks for the SSH dialog, optionally for one host.
+  useEffect(() => {
+    const onOpenRemote = (event: Event) => {
+      const detail = (event as CustomEvent<OpenRemoteDetail>).detail
+      setRemoteInitialUrl(null)
+      setRemoteInitialSshTarget(detail?.sshTarget?.trim() || null)
+      setRemoteContinueSessionId(detail?.continueSessionId || null)
+      setRemoteOpen(true)
+    }
+    window.addEventListener(OPEN_REMOTE_EVENT, onOpenRemote)
+    return () => window.removeEventListener(OPEN_REMOTE_EVENT, onOpenRemote)
+  }, [])
 
   useEffect(() => {
     if (!isTauri()) return
@@ -36,6 +56,8 @@ export function useDesktopWindowMenu(options?: {
     void listenDesktopMenu(payload => {
       if (cancelled) return
       if (payload.action === 'new-window-remote') {
+        setRemoteContinueSessionId(null)
+        setRemoteInitialSshTarget(null)
         setRemoteInitialUrl(null)
         setRemoteOpen(true)
         return
@@ -93,6 +115,8 @@ export function useDesktopWindowMenu(options?: {
     setRemoteOpen,
     remoteInitialUrl,
     setRemoteInitialUrl,
+    remoteInitialSshTarget,
+    remoteContinueSessionId,
     /** Helper for tests / future callers that already have a URL+key. */
     openRemoteWithAuth: async (url: string, apiKey?: string) => {
       const normalized = normalizeBackendUrl(url)

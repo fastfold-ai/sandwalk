@@ -10,6 +10,10 @@ import { createPortal } from 'react-dom'
 
 import { isExternalAgentKind } from '@/components/agents/ExternalAgentIcon'
 import {
+  isAgentTerminal,
+  requestAddTerminalToChat
+} from '@/lib/agent-terminals'
+import {
   notifyTerminalCommandFinished,
   notifyTerminalCustom
 } from '@/lib/browser-notifications'
@@ -110,6 +114,15 @@ export function TerminalPortalHost({
   const layerRoot = registry.getLayerRoot()
 
   const [hostNode, setHostNode] = useState<HTMLDivElement | null>(null)
+  const [selectionText, setSelectionText] = useState('')
+  const [selectionPos, setSelectionPos] = useState<{ x: number; y: number } | null>(
+    null
+  )
+  const readOnlyRef = useRef(false)
+  const terminalMeta = useTerminalsStore(state =>
+    state.terminals.find(item => item.id === terminalId)
+  )
+  readOnlyRef.current = isAgentTerminal(terminalMeta)
   const hostRef = useRef<HTMLDivElement | null>(null)
   hostRef.current = hostNode
   const termRef = useRef<XTerm | null>(null)
@@ -390,7 +403,29 @@ export function TerminalPortalHost({
     // are queued and flushed in `ws.onopen` instead of being dropped.
     const pendingInput: string[] = []
     let pendingInputBytes = 0
+    const selectionDisposable = term.onSelectionChange(() => {
+      const text = term.getSelection()
+      if (!text.trim()) {
+        setSelectionText('')
+        setSelectionPos(null)
+        return
+      }
+      setSelectionText(text)
+    })
+    const onMouseUp = (event: MouseEvent) => {
+      const text = term.getSelection()
+      if (!text.trim()) {
+        setSelectionText('')
+        setSelectionPos(null)
+        return
+      }
+      setSelectionText(text)
+      setSelectionPos({ x: event.clientX, y: event.clientY })
+    }
+    window.addEventListener('mouseup', onMouseUp)
+
     term.onData(data => {
+      if (readOnlyRef.current) return
       const ws = socketRef.current
       if (ws?.readyState === WebSocket.OPEN) {
         ws.send(data)
@@ -729,6 +764,7 @@ export function TerminalPortalHost({
     })
 
     const onPasteRequest = (event: Event) => {
+      if (readOnlyRef.current) return
       const detail = (event as CustomEvent<{ terminalId?: string }>).detail
       if (detail?.terminalId !== terminalId) return
       void navigator.clipboard.readText().then(text => {
@@ -755,6 +791,8 @@ export function TerminalPortalHost({
       unlistenForceSave?.()
       stopThemeWatch()
       window.removeEventListener(TERMINAL_PASTE_EVENT, onPasteRequest)
+      window.removeEventListener('mouseup', onMouseUp)
+      selectionDisposable.dispose()
       if (rafRef.current != null) {
         window.cancelAnimationFrame(rafRef.current)
         rafRef.current = null
@@ -793,6 +831,12 @@ export function TerminalPortalHost({
     // hostNode NO debe estar aquí — su cambio no debe destruir el xterm.
   }, [])
 
+  useEffect(() => {
+    const term = termRef.current
+    if (!term) return
+    term.options.disableStdin = readOnlyRef.current
+  }, [terminalMeta])
+
   // Effect 2 · Attach del xterm al hostNode. Patrón VSCode `_attached`:
   // primera vez `term.open()`, siguientes `appendChild`. Nunca dispose.
   useEffect(() => {
@@ -818,6 +862,10 @@ export function TerminalPortalHost({
 
     // ---- Foco + contextmenu del layer ----
     const onMouseDown = () => {
+      // The portal host sits above the placeholder, so a click lands here
+      // rather than on xterm's own focus path. Focus the helper textarea
+      // or keystrokes never reach the PTY.
+      term.focus()
       const entry = registry.getPlaceholder(terminalId)
       entry?.onFocus()
     }
@@ -839,11 +887,37 @@ export function TerminalPortalHost({
   if (!layerRoot) return null
 
   return createPortal(
-    <div
-      ref={setHostNode}
-      data-terminal-portal-host={terminalId}
-      style={{ display: 'none' }}
-    />,
+    <>
+      <div
+        ref={setHostNode}
+        data-terminal-portal-host={terminalId}
+        style={{ display: 'none' }}
+      />
+      {selectionText && selectionPos ? (
+        <button
+          type="button"
+          data-terminal-add-to-chat=""
+          className="bg-background text-foreground border-border pointer-events-auto fixed z-40 rounded-md border px-2 py-1 text-xs shadow-md"
+          style={{
+            left: Math.min(selectionPos.x + 8, window.innerWidth - 140),
+            top: Math.max(8, selectionPos.y - 36)
+          }}
+          onMouseDown={event => event.preventDefault()}
+          onClick={() => {
+            requestAddTerminalToChat({
+              text: selectionText,
+              terminalId
+            })
+            setSelectionText('')
+            setSelectionPos(null)
+            termRef.current?.clearSelection()
+          }}
+        >
+          Add to Chat
+          <span className="text-muted-foreground ml-1.5">⌘L</span>
+        </button>
+      ) : null}
+    </>,
     layerRoot
   )
 }

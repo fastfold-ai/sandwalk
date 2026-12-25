@@ -4,6 +4,7 @@
 //! helper (menubar) owns the agent. Native commands proxy to its control plane at
 //! `~/Library/Application Support/Sandwalk/control.json`.
 
+mod browser_panel;
 mod dictation;
 mod tts;
 mod lan_scan;
@@ -1222,6 +1223,11 @@ pub fn run() {
             multi_window::desktop_remove_window_recent,
             multi_window::desktop_upsert_window_snapshot,
             multi_window::desktop_remember_window_recent,
+            browser_panel::browser_panel_open,
+            browser_panel::browser_panel_set_bounds,
+            browser_panel::browser_panel_set_visible,
+            browser_panel::browser_panel_action,
+            browser_panel::browser_panel_close,
             lan_scan::desktop_scan_lan_servers,
             lan_scan::desktop_local_hostname,
             start_window_drag,

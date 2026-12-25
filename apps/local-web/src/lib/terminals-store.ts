@@ -91,7 +91,14 @@ export const useTerminalsStore = create<TerminalsState>()(set => ({
       // list refresh wiped the Claude/Codex/OpenCode/fx icon off the tab.
       const prevById = new Map(state.terminals.map(t => [t.id, t]))
       let carried = false
-      const merged = next.map(row => {
+      const unique: TerminalSession[] = []
+      const seen = new Set<string>()
+      for (const row of next) {
+        if (seen.has(row.id)) continue
+        seen.add(row.id)
+        unique.push(row)
+      }
+      const merged = unique.map(row => {
         const prev = prevById.get(row.id)
         if (prev && prev.agent !== undefined && row.agent === undefined) {
           carried = true
@@ -99,9 +106,10 @@ export const useTerminalsStore = create<TerminalsState>()(set => ({
         }
         return row
       })
-      // Nothing to carry: keep the caller's array identity (consumers and
-      // tests rely on `setAll(sameRef)` being a no-op).
-      return { terminals: carried ? merged : next }
+      // Nothing to carry and no duplicates: keep the caller's array
+      // identity (consumers and tests rely on `setAll(sameRef)` being a no-op).
+      const deduped = unique.length !== next.length
+      return { terminals: carried || deduped ? merged : next }
     }),
 
   setLoading: next =>

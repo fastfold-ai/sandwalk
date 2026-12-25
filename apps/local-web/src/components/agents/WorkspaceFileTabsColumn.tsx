@@ -9,6 +9,7 @@ export function WorkspaceFileTabsColumn({
   tabs,
   filesTabActive,
   activePath,
+  revealLine,
   active,
   openingPath,
   renameFilePath,
@@ -23,6 +24,8 @@ export function WorkspaceFileTabsColumn({
   renameFileInputRef,
   renameFileIgnoreBlurRef,
   browser,
+  repositoryName = null,
+  fullscreen = false,
   client,
   sessionId,
   onTogglePanel,
@@ -47,6 +50,7 @@ export function WorkspaceFileTabsColumn({
   tabs: WorkspaceFileContent[]
   filesTabActive: boolean
   activePath: string | null
+  revealLine?: number | null
   active: WorkspaceFileContent | null
   openingPath: string | null
   renameFilePath: string | null
@@ -61,6 +65,8 @@ export function WorkspaceFileTabsColumn({
   renameFileInputRef: RefObject<HTMLInputElement | null>
   renameFileIgnoreBlurRef: MutableRefObject<boolean>
   browser: ReactNode
+  repositoryName?: string | null
+  fullscreen?: boolean
   client: LocalAgentClient
   sessionId: string
   onTogglePanel?: () => void
@@ -98,6 +104,7 @@ export function WorkspaceFileTabsColumn({
         onSelectFilesTab={onSelectFilesTab}
         onSelectFileTab={onSelectFileTab}
         onCloseTab={onCloseTab}
+        fullscreen={fullscreen}
         onOpenModal={onOpenModal}
         onFileTabContextMenu={onFileTabContextMenu}
         onRenameFileValueChange={onRenameFileValueChange}
@@ -110,6 +117,7 @@ export function WorkspaceFileTabsColumn({
       <WorkspaceFileContentArea
         filesTabActive={filesTabActive}
         activePath={activePath}
+        revealLine={revealLine}
         active={active}
         openingPath={openingPath}
         draft={draft}
@@ -119,6 +127,7 @@ export function WorkspaceFileTabsColumn({
         reloading={reloading}
         status={status}
         browser={browser}
+        repositoryName={repositoryName}
         client={client}
         sessionId={sessionId}
         onSelectFilesTab={onSelectFilesTab}

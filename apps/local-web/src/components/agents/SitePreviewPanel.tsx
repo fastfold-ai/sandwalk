@@ -13,6 +13,7 @@ export function SitePreviewPanel({
   workspaceVersion,
   runActive,
   siteId = null,
+  embedded = false,
   onClose
 }: {
   client: LocalAgentClient
@@ -20,6 +21,8 @@ export function SitePreviewPanel({
   workspaceVersion: number
   runActive: boolean
   siteId?: string | null
+  /** Shown inside the browser panel, which picks the site and closes itself. */
+  embedded?: boolean
   onClose?: () => void
 }) {
   const [sites, setSites] = useState<Site[]>([])
@@ -147,7 +150,7 @@ export function SitePreviewPanel({
         <div className="chat-scrollbar-x flex min-w-0 flex-1 items-stretch overflow-x-auto">
           <div className="text-foreground my-auto flex h-8 w-[180px] max-w-[240px] shrink-0 items-center gap-1.5 px-1">
             <Globe2 className="size-3.5 shrink-0" />
-            {sites.length > 1 ? (
+            {sites.length > 1 && !embedded ? (
               <select
                 aria-label="Preview site"
                 value={selected?.id ?? ''}
@@ -226,7 +229,7 @@ export function SitePreviewPanel({
               className={`size-3.5 ${previewing ? 'animate-spin' : ''}`}
             />
           </Button>
-          {onClose ? (
+          {onClose && !embedded ? (
             <Button
               type="button"
               variant="ghost"

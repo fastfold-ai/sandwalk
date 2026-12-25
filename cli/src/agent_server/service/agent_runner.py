@@ -7,6 +7,20 @@ from pathlib import Path
 from typing import Any
 
 
+def session_output_dir(workspace_path: str) -> Path:
+    """Where a run's plots and tables go: ``outputs/`` in the chat's folder.
+
+    In the user's own git repository the folder is not made here. The sandbox
+    creates it when code runs, so a chat that only talks leaves no empty
+    ``outputs/`` in their checkout.
+    """
+    root = Path(workspace_path).expanduser().resolve()
+    output_dir = root / "outputs"
+    if not (root / ".git").exists():
+        output_dir.mkdir(parents=True, exist_ok=True)
+    return output_dir
+
+
 def run_existing_agent(
     content: str,
     workspace_path: str | None,
@@ -63,10 +77,11 @@ def run_existing_agent(
     if workspace_path:
         # Keep sandbox plots/CSVs inside the session workspace so the UI
         # file tree can list agent-generated artifacts for this chat.
-        output_dir = Path(workspace_path).expanduser().resolve() / "outputs"
-        output_dir.mkdir(parents=True, exist_ok=True)
+        output_dir = session_output_dir(workspace_path)
         config.set("sandbox.output_dir", str(output_dir))
     session = Session(config=config, verbose=False, mode="batch")
+    if session_id:
+        session.agent_session_id = session_id
     trajectory = Trajectory(session_id=session_id)
     pending_user: str | None = None
     for message in history:

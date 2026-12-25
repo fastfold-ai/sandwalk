@@ -1,4 +1,4 @@
-import Editor from '@monaco-editor/react'
+import Editor, { type OnMount } from '@monaco-editor/react'
 import type { WorkspaceFileContent } from '@sandwalk/agent-ui-core'
 import { Code2, Eye, ListChecks } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -99,12 +99,30 @@ function TablePreview({ content, path }: { content: string; path: string }) {
   )
 }
 
+function revealEditorLine(
+  editor: Parameters<OnMount>[0],
+  line: number | null | undefined
+) {
+  if (!line || line < 1) return
+  const model = editor.getModel()
+  if (!model || line > model.getLineCount()) return
+  const end = model.getLineMaxColumn(line)
+  editor.setSelection({
+    startLineNumber: line,
+    startColumn: 1,
+    endLineNumber: line,
+    endColumn: end
+  })
+  editor.revealLineInCenter(line)
+}
+
 function MarkdownFilePreview({
   path,
   text,
   editable,
   draft,
   editorDark,
+  revealLine,
   onDraftChange,
   onSave,
   onBuildPlan
@@ -114,15 +132,35 @@ function MarkdownFilePreview({
   editable: boolean
   draft: string
   editorDark: boolean
+  revealLine?: number | null
   onDraftChange: (value: string) => void
   onSave?: () => void
   onBuildPlan?: (path: string) => void
 }) {
   const [mode, setMode] = useState<'preview' | 'code'>('preview')
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
   const onSaveRef = useRef(onSave)
   onSaveRef.current = onSave
   const source = editable ? draft : text
   const showBuild = Boolean(onBuildPlan && isPlansMarkdown(path))
+  useEffect(() => {
+    if (revealLine) setMode('code')
+  }, [revealLine])
+  useEffect(() => {
+    if (mode === 'code' && editorRef.current) {
+      revealEditorLine(editorRef.current, revealLine)
+    }
+  }, [mode, revealLine, path])
+  useEffect(() => {
+    const openFind = () => {
+      setMode('code')
+      window.setTimeout(() => {
+        void editorRef.current?.getAction('actions.find')?.run()
+      }, 0)
+    }
+    window.addEventListener('sandwalk:find-in-file', openFind)
+    return () => window.removeEventListener('sandwalk:find-in-file', openFind)
+  }, [])
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -182,10 +220,14 @@ function MarkdownFilePreview({
           <Editor
             height="100%"
             value={source}
-            onChange={editable ? value => onDraftChange(value || '') : undefined}
+            onChange={
+              editable ? value => onDraftChange(value || '') : undefined
+            }
             language="markdown"
             theme={editorDark ? 'vs-dark' : 'vs'}
             onMount={(editor, monaco) => {
+              editorRef.current = editor
+              revealEditorLine(editor, revealLine)
               if (!editable) return
               editor.addCommand(
                 monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
@@ -216,6 +258,7 @@ export function FilePreview({
   active,
   draft,
   editorDark,
+  revealLine,
   onDraftChange,
   onSave,
   onBuildPlan
@@ -223,10 +266,22 @@ export function FilePreview({
   active: WorkspaceFileContent
   draft: string
   editorDark: boolean
+  revealLine?: number | null
   onDraftChange: (value: string) => void
   onSave?: () => void
   onBuildPlan?: (path: string) => void
 }) {
+  const editorRef = useRef<Parameters<OnMount>[0] | null>(null)
+  useEffect(() => {
+    if (editorRef.current) revealEditorLine(editorRef.current, revealLine)
+  }, [revealLine, active.path])
+  useEffect(() => {
+    const openFind = () => {
+      void editorRef.current?.getAction('actions.find')?.run()
+    }
+    window.addEventListener('sandwalk:find-in-file', openFind)
+    return () => window.removeEventListener('sandwalk:find-in-file', openFind)
+  }, [])
   const text = fileTextContent(active, draft)
   const editable = active.encoding === 'text'
   const onSaveRef = useRef(onSave)
@@ -240,8 +295,8 @@ export function FilePreview({
           active.path.toLowerCase().endsWith('.pdb')
             ? 'pdb'
             : active.path.toLowerCase().endsWith('.sdf')
-              ? 'sdf'
-              : 'cif'
+            ? 'sdf'
+            : 'cif'
         }
       />
     )
@@ -273,6 +328,7 @@ export function FilePreview({
         editable={editable}
         draft={draft}
         editorDark={editorDark}
+        revealLine={revealLine}
         onDraftChange={onDraftChange}
         onSave={onSave}
         onBuildPlan={onBuildPlan}
@@ -289,10 +345,15 @@ export function FilePreview({
           language={languageFor(active.path)}
           theme={editorDark ? 'vs-dark' : 'vs'}
           onMount={(editor, monaco) => {
+            editorRef.current = editor
+            revealEditorLine(editor, revealLine)
             if (!editable) return
-            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => {
-              onSaveRef.current?.()
-            })
+            editor.addCommand(
+              monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+              () => {
+                onSaveRef.current?.()
+              }
+            )
           }}
           options={{
             readOnly: !editable,
@@ -341,7 +402,11 @@ export function FilePreview({
   ) {
     const src =
       active.encoding === 'base64'
-        ? `data:${active.mimeType.startsWith('audio/') ? active.mimeType : 'audio/mpeg'};base64,${active.content}`
+        ? `data:${
+            active.mimeType.startsWith('audio/')
+              ? active.mimeType
+              : 'audio/mpeg'
+          };base64,${active.content}`
         : undefined
     if (!src) {
       return (

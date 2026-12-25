@@ -368,7 +368,17 @@ export function isComposerModelSelected(
 export const REASONING_EFFORT_LABELS: Record<string, string> = {
   low: 'Low',
   medium: 'Medium',
-  high: 'High'
+  high: 'High',
+  xhigh: 'Extra High',
+  max: 'Max',
+  ultra: 'Ultra'
+}
+
+/** One line under a level in the picker, for the levels that need explaining. */
+export const REASONING_EFFORT_HINTS: Record<string, string> = {
+  xhigh: 'Longer, deeper reasoning',
+  max: 'Maximum reasoning',
+  ultra: 'Maximum reasoning, delegates to subagents'
 }
 
 export function formatReasoningEffortLabel(effort: string | null | undefined): string {

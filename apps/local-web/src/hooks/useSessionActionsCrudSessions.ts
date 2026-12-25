@@ -13,6 +13,10 @@ import {
   type DraftSessionSeed,
   isDraftAgentSessionId
 } from '@/lib/draft-agent'
+import {
+  draftRepositoryPath,
+  draftSandboxBackend
+} from '@/lib/draft-repository'
 import { clearSessionAttention } from '@/lib/session-attention'
 import { downloadMarkdown, emptySessionChatState } from '@/lib/sessions'
 
@@ -255,7 +259,10 @@ export function useSessionActionsCrudSessions({
             // Omit title so the server keeps title_source=pending and auto-titles
             // after the second agent response.
             projectId: scopeId || undefined,
-            sandboxBackend: 'builtin'
+            // Repository picked above the draft composer. Without one the
+            // server makes a private workspace folder for the chat.
+            workspacePath: draftRepositoryPath() ?? undefined,
+            sandboxBackend: draftSandboxBackend()
           })
           applyProjectScope(scopeId, setProjectScopeId, setRecentProjectIds)
           setSessions(current => {

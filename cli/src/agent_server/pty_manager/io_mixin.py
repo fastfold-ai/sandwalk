@@ -76,6 +76,8 @@ class PtyIOMixin:
                 payload = data if data is not None else (text.encode("utf-8") if text else None)
                 if payload is None:
                     continue
+                if session.read_only:
+                    continue
                 try:
                     os.write(session.master_fd, payload)
                 except OSError:
@@ -116,6 +118,14 @@ class PtyIOMixin:
                 if session is None or data is None:
                     if session is not None:
                         session.info.status = "exited"
+                        try:
+                            _pid, wait_status = os.waitpid(session.info.pid, os.WNOHANG)
+                            if _pid == session.info.pid and os.WIFEXITED(wait_status):
+                                session.info.exit_code = os.WEXITSTATUS(wait_status)
+                            elif _pid == session.info.pid and os.WIFSIGNALED(wait_status):
+                                session.info.exit_code = 128 + os.WTERMSIG(wait_status)
+                        except ChildProcessError:
+                            pass
                         dead = list(session.subscribers)
                         session.subscribers.clear()
                         for ws in dead:

@@ -4,6 +4,17 @@ from __future__ import annotations
 
 REASONING_EFFORT_LEVELS = ("low", "medium", "high")
 REASONING_EFFORT_VALUES = ("none", "low", "medium", "high")
+#: Every effort a user can pick, lowest first. Which ones a model offers comes
+#: from ``reasoning_effort_options``. ``ultra`` is a mode on top of effort:
+#: see ``reasoning_effort_resolve``.
+ALL_REASONING_EFFORTS = (
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max",
+    "ultra",
+)
 
 
 def compatible_profile_supports_thinking(backend: str | None) -> bool:
@@ -349,24 +360,72 @@ def anthropic_model_omits_temperature(model_id: str | None) -> bool:
     return False
 
 
+def _openai_slug(model_id: str | None) -> str:
+    value = str(model_id or "").strip().lower()
+    return value.split("/", 1)[1] if value.startswith("openai/") else value
+
+
+def openai_model_supports_max_effort(model_id: str | None) -> bool:
+    """GPT-5.6 and GPT-6 models take ``xhigh`` and ``max`` effort."""
+    slug = _openai_slug(model_id)
+    if "chat" in slug and "latest" in slug:
+        return False
+    return slug.startswith(("gpt-5.6", "gpt-6"))
+
+
+def openai_model_supports_ultra(model_id: str | None) -> bool:
+    """Ultra (maximum reasoning plus proactive delegation) on GPT-6 models."""
+    return _openai_slug(model_id).startswith("gpt-6")
+
+
 def reasoning_effort_options(
     provider: str | None,
     model_id: str | None,
     *,
     compatible_backend: str | None = None,
 ) -> list[str]:
-    """Effort choices shown in the Cursor-style selector (Low/Medium/High)."""
+    """Effort choices shown in the model picker, lowest first.
+
+    Most models offer Low, Medium and High. OpenAI GPT-5.6 and GPT-6 add
+    Extra High and Max, and GPT-6 adds Ultra.
+    """
     if not model_supports_reasoning_effort(
         provider, model_id, compatible_backend=compatible_backend
     ):
         return []
-    return list(REASONING_EFFORT_LEVELS)
+    options = list(REASONING_EFFORT_LEVELS)
+    prov = str(provider or "").strip().lower()
+    if prov in {"openai", "openai-chatgpt", "openrouter"} and openai_model_supports_max_effort(
+        model_id
+    ):
+        options += ["xhigh", "max"]
+        if openai_model_supports_ultra(model_id):
+            options.append("ultra")
+    return options
 
 
 def normalize_reasoning_effort(value: str | None, *, allow_none: bool = True) -> str:
     """Clamp effort to a supported value; default medium."""
     raw = str(value or "").strip().lower()
-    allowed = REASONING_EFFORT_VALUES if allow_none else REASONING_EFFORT_LEVELS
-    if raw in allowed:
+    if raw in ALL_REASONING_EFFORTS:
+        return raw
+    if allow_none and raw in {"none", "minimal"}:
         return raw
     return "medium"
+
+
+def clamp_effort_to_model(
+    provider: str | None, model_id: str | None, effort: str
+) -> str:
+    """Drop an effort the model does not offer to the highest one it does.
+
+    A chat moved from GPT-6.2 Sol on Ultra to GPT-5.5 must not send an
+    effort GPT-5.5 rejects.
+    """
+    options = reasoning_effort_options(provider, model_id)
+    if not options or effort in options:
+        return effort
+    ranked = [level for level in ALL_REASONING_EFFORTS if level in options]
+    wanted = ALL_REASONING_EFFORTS.index(effort) if effort in ALL_REASONING_EFFORTS else 2
+    lower = [level for level in ranked if ALL_REASONING_EFFORTS.index(level) <= wanted]
+    return lower[-1] if lower else ranked[0]

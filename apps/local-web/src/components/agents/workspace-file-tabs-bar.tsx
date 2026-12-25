@@ -1,10 +1,25 @@
+import { Icon } from '@iconify/react'
 import type { WorkspaceFileContent } from '@sandwalk/agent-ui-core'
-import { Folder, Maximize2, X } from 'lucide-react'
-import type { MutableRefObject, RefObject } from 'react'
+import { Maximize2, Minimize2, X } from 'lucide-react'
+import {
+  type MutableRefObject,
+  type RefObject,
+  useLayoutEffect,
+  useState
+} from 'react'
+import { createPortal } from 'react-dom'
 
+import { PANEL_FILE_TABS_SLOT_ID } from '@/components/agents/panel-surface-tabs'
+import { DesktopDragRegion } from '@/components/DesktopDragRegion'
 import { Button } from '@/components/ui/button'
+import { getFileIcon } from '@/lib/file-icons'
 import { cn } from '@/lib/utils'
 
+/**
+ * Open files as tabs. Inside the right panel they render into the panel's
+ * own tab row, so there is one strip for surfaces and files. In full screen,
+ * or where that row does not exist, they render as their own bar.
+ */
 export function WorkspaceFileTabsBar({
   tabs,
   filesTabActive,
@@ -16,9 +31,10 @@ export function WorkspaceFileTabsBar({
   renameFileInputRef,
   renameFileIgnoreBlurRef,
   onTogglePanel,
-  onSelectFilesTab,
+  onSelectFilesTab: _onSelectFilesTab,
   onSelectFileTab,
   onCloseTab,
+  fullscreen = false,
   onOpenModal,
   onFileTabContextMenu,
   onRenameFileValueChange,
@@ -41,6 +57,7 @@ export function WorkspaceFileTabsBar({
   onSelectFilesTab: () => void
   onSelectFileTab: (path: string) => void
   onCloseTab: (path: string) => void
+  fullscreen?: boolean
   onOpenModal: () => void
   onFileTabContextMenu: (path: string, x: number, y: number) => void
   onRenameFileValueChange: (value: string) => void
@@ -50,41 +67,16 @@ export function WorkspaceFileTabsBar({
   onBeginRenameFile: (path: string) => void
   onUploadChange: (files: FileList | null) => void
 }) {
-  return (
-    // Match shell nav strip height and stay above the shell drag overlay (z-10)
-    // so the Files tab isn't clipped / unclickable on first paint.
-    <div className="sandwalk-shell-nav-strip relative z-20 flex shrink-0 items-center gap-1 px-1.5">
-      <div className="chat-scrollbar-x flex min-w-0 flex-1 items-stretch gap-0.5 overflow-x-auto">
-        <div
-          className={cn(
-            'group relative my-auto flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5',
-            filesTabActive
-              ? 'bg-muted text-foreground'
-              : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-          )}
-        >
-          <button
-            type="button"
-            className="inline-flex items-center gap-1.5 text-xs font-medium"
-            onClick={onSelectFilesTab}
-          >
-            <Folder className="size-3.5 shrink-0" />
-            Files
-          </button>
-          {onTogglePanel ? (
-            <button
-              type="button"
-              className="bg-muted hover:bg-background/80 absolute right-0.5 top-1/2 inline-flex size-5 -translate-y-1/2 items-center justify-center rounded-sm opacity-0 group-hover:opacity-100"
-              aria-label="Close files panel"
-              onClick={event => {
-                event.stopPropagation()
-                onTogglePanel()
-              }}
-            >
-              <X className="size-3.5" />
-            </button>
-          ) : null}
-        </div>
+  const [slot, setSlot] = useState<HTMLElement | null>(null)
+  useLayoutEffect(() => {
+    setSlot(
+      fullscreen ? null : document.getElementById(PANEL_FILE_TABS_SLOT_ID)
+    )
+  }, [fullscreen])
+
+  const row = (
+    <>
+      <div className="chat-scrollbar-x flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
         {tabs.map(tab => {
           const name = tab.path.split('/').at(-1) || tab.path
           const selected = !filesTabActive && activePath === tab.path
@@ -93,9 +85,10 @@ export function WorkspaceFileTabsBar({
             <div
               key={tab.path}
               className={cn(
-                'group relative my-auto flex h-8 max-w-[180px] shrink-0 items-center rounded-md px-2.5',
+                'group relative flex h-7 max-w-[180px] shrink-0 items-center gap-1.5 rounded-md px-2',
                 selected || renaming
-                  ? 'bg-muted text-foreground'
+                  ? // Highlighted only while Files is the surface on screen.
+                    'bg-muted text-foreground group-data-[files-active=false]/slot:bg-transparent group-data-[files-active=false]/slot:text-muted-foreground'
                   : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
                 renaming && 'max-w-[220px] pr-1.5'
               )}
@@ -129,9 +122,16 @@ export function WorkspaceFileTabsBar({
                 />
               ) : (
                 <>
+                  <Icon
+                    icon={getFileIcon(name)}
+                    className="size-3.5 shrink-0"
+                  />
                   <button
                     type="button"
-                    className="max-w-full truncate pr-0 text-left text-xs font-medium"
+                    className={cn(
+                      'max-w-full truncate text-left text-xs',
+                      selected && 'font-medium'
+                    )}
                     title={tab.path}
                     onClick={() => onSelectFileTab(tab.path)}
                     onDoubleClick={event => {
@@ -158,11 +158,8 @@ export function WorkspaceFileTabsBar({
           )
         })}
         {openingPath && !tabs.some(tab => tab.path === openingPath) ? (
-          <div className="bg-muted text-foreground my-auto flex h-8 max-w-[180px] shrink-0 items-center rounded-md px-2.5">
-            <span
-              className="max-w-full truncate text-xs font-medium"
-              title={openingPath}
-            >
+          <div className="bg-muted text-foreground flex h-7 max-w-[180px] shrink-0 items-center rounded-md px-2">
+            <span className="max-w-full truncate text-xs" title={openingPath}>
               {openingPath.split('/').at(-1) || openingPath}
             </span>
           </div>
@@ -173,12 +170,17 @@ export function WorkspaceFileTabsBar({
           variant="ghost"
           size="icon"
           className="size-7"
-          title="Open full screen"
+          title={fullscreen ? 'Exit Full Screen' : 'Open full screen'}
+          aria-label={fullscreen ? 'Exit Full Screen' : 'Open full screen'}
           onClick={onOpenModal}
         >
-          <Maximize2 className="size-3.5" />
+          {fullscreen ? (
+            <Minimize2 className="size-3.5" />
+          ) : (
+            <Maximize2 className="size-3.5" />
+          )}
         </Button>
-        {onTogglePanel ? (
+        {onTogglePanel && !slot ? (
           <Button
             variant="ghost"
             size="icon"
@@ -191,16 +193,54 @@ export function WorkspaceFileTabsBar({
           </Button>
         ) : null}
       </div>
-      <input
-        ref={uploadRef}
-        hidden
-        type="file"
-        multiple
-        onChange={event => {
-          onUploadChange(event.target.files)
-          event.target.value = ''
-        }}
-      />
+    </>
+  )
+
+  const upload = (
+    <input
+      ref={uploadRef}
+      hidden
+      type="file"
+      multiple
+      onChange={event => {
+        onUploadChange(event.target.files)
+        event.target.value = ''
+      }}
+    />
+  )
+
+  if (slot) {
+    return (
+      <>
+        {createPortal(
+          <div className="flex h-full min-w-0 flex-1 items-center gap-1 pl-1">
+            {row}
+          </div>,
+          slot
+        )}
+        {upload}
+      </>
+    )
+  }
+
+  if (fullscreen) {
+    // Full screen covers the window's title bar. On macOS the strip starts
+    // after the traffic lights, and it stays a handle for moving the window.
+    return (
+      <DesktopDragRegion
+        asTitleBar
+        className="sandwalk-shell-nav-strip-mac border-border/60 relative z-20 flex h-12 shrink-0 items-center gap-1 border-b px-1.5"
+      >
+        {row}
+        {upload}
+      </DesktopDragRegion>
+    )
+  }
+
+  return (
+    <div className="border-border/60 relative z-20 flex h-9 shrink-0 items-center gap-1 border-b px-1.5">
+      {row}
+      {upload}
     </div>
   )
 }

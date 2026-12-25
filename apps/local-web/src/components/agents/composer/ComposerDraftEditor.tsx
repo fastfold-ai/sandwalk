@@ -4,10 +4,7 @@ import type {
   McpServer,
   WorkspaceFile
 } from '@sandwalk/agent-ui-core'
-import {
-  type MutableRefObject,
-  useMemo
-} from 'react'
+import { type MutableRefObject, useMemo } from 'react'
 
 import { createDraftEditorHandlers } from '@/components/agents/composer/composer-draft-editor-handlers'
 import type { ComposerAtMenuHandle } from '@/components/agents/composer/ComposerAtMenu'
@@ -15,7 +12,8 @@ import {
   ComposerChatChip,
   ComposerFileChip,
   ComposerMcpChip,
-  ComposerSkillChip} from '@/components/agents/composer/ComposerChip'
+  ComposerSkillChip
+} from '@/components/agents/composer/ComposerChip'
 import { ComposerDraftTextPart } from '@/components/agents/composer/ComposerDraftTextPart'
 import type { ComposerHashMenuHandle } from '@/components/agents/composer/ComposerHashMenu'
 import type { ComposerSlashMenuHandle } from '@/components/agents/composer/ComposerSlashMenu'
@@ -131,7 +129,7 @@ export function ComposerDraftEditor({
         // aporta el `pt-3` del Composer, afuera del área scrolleable, así
         // no se pierde con el overflow.
         'max-h-32 overflow-y-auto px-2 text-[15px] leading-7',
-        embedded ? 'pt-0 pb-1.5' : 'py-1.5',
+        embedded ? 'pb-1.5 pt-0' : 'py-1.5',
         hasInlineChips ? 'min-h-9' : 'min-h-8'
       )}
       onClick={event => {
@@ -161,8 +159,9 @@ export function ComposerDraftEditor({
               : 'file'
           return (
             <ComposerFileChip
-              key={`file-${partIndex}-${part.path}`}
+              key={`file-${partIndex}-${part.path}-${part.line ?? ''}`}
               path={part.path}
+              line={part.line}
               kind={kind}
               onOpenFile={onOpenFile}
               onRemove={() => {
@@ -197,7 +196,9 @@ export function ComposerDraftEditor({
             <ComposerChatChip
               key={`chat-${partIndex}-${part.sessionId}`}
               sessionId={part.sessionId}
-              title={mentionChats.find(chat => chat.id === part.sessionId)?.title}
+              title={
+                mentionChats.find(chat => chat.id === part.sessionId)?.title
+              }
               onRemove={() => {
                 commitDraft(removeComposerChipAt(draft, chipIndex))
               }}

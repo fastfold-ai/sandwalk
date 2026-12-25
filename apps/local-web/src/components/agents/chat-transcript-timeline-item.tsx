@@ -122,7 +122,13 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
             key={tool.id}
             className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
           >
-            <ToolCard tool={tool} isRunning={runActive} onStop={onInterrupt} />
+            <ToolCard
+              tool={tool}
+              isRunning={runActive}
+              onStop={onInterrupt}
+              onOpenFile={onOpenFile}
+              sessionId={sessionId}
+            />
           </div>
         ))}
       </div>
@@ -158,7 +164,13 @@ export const ChatTranscriptTimelineItem = memo(function ChatTranscriptTimelineIt
         key={timelineItem.key}
         className={cn(rowEnter, 'mx-auto w-full max-w-[44rem] px-2')}
       >
-        <ToolCard tool={entry.tool} isRunning={runActive} onStop={onInterrupt} />
+        <ToolCard
+          tool={entry.tool}
+          isRunning={runActive}
+          onStop={onInterrupt}
+          onOpenFile={onOpenFile}
+          sessionId={sessionId}
+        />
       </div>
     )
   }

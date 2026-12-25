@@ -8,7 +8,7 @@ import signal
 import uuid
 
 from agent_server.pty_manager.shell_env import set_winsize
-from agent_server.pty_manager.spawn import spawn_pty
+from agent_server.pty_manager.spawn import spawn_command_pty, spawn_pty
 from agent_server.pty_manager.types import PtyInfo, PtySession
 
 
@@ -54,8 +54,15 @@ class PtyLifecycleMixin:
         cols: int = 80,
         rows: int = 24,
         startup: str | None = None,
+        command: str | None = None,
+        read_only: bool = False,
     ) -> PtyInfo:
-        pid, master_fd, workspace = spawn_pty(cwd=cwd, cols=cols, rows=rows)
+        if command:
+            pid, master_fd, workspace = spawn_command_pty(
+                cwd=cwd, command=command, cols=cols, rows=rows
+            )
+        else:
+            pid, master_fd, workspace = spawn_pty(cwd=cwd, cols=cols, rows=rows)
 
         # Count only; `list()` would re-probe every sibling's foreground.
         next_number = len(self._by_agent.get(session_id, ())) + 1
@@ -69,7 +76,7 @@ class PtyLifecycleMixin:
             rows=rows,
             pid=pid,
         )
-        session = PtySession(info=info, master_fd=master_fd)
+        session = PtySession(info=info, master_fd=master_fd, read_only=read_only)
         async with self._lock:
             self._sessions[pty_id] = session
             self._by_agent.setdefault(session_id, set()).add(pty_id)

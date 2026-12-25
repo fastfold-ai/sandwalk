@@ -10,6 +10,7 @@ from agent_server.store.library import LibraryMixin
 from agent_server.store.mcp_servers import McpServerMixin
 from agent_server.store.messages import MessageMixin
 from agent_server.store.projects import ProjectMixin
+from agent_server.store.repositories import RepositoryMixin
 from agent_server.store.session_queries import SessionQueryMixin
 from agent_server.store.session_updates import SessionUpdateMixin
 from agent_server.store.sessions import SessionCreateMixin
@@ -26,6 +27,7 @@ class AgentStore(
     SessionQueryMixin,
     SessionUpdateMixin,
     ProjectMixin,
+    RepositoryMixin,
     SpecialistMixin,
     SpecialistUpdateMixin,
     MessageMixin,

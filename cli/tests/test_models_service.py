@@ -564,6 +564,8 @@ def test_model_supports_reasoning_effort():
         "low",
         "medium",
         "high",
+        "xhigh",
+        "max",
     ]
     assert reasoning_effort_options("anthropic", "claude-sonnet-5") == [
         "low",

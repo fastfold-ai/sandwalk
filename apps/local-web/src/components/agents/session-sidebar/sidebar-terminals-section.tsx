@@ -18,7 +18,7 @@ import {
 } from '@/lib/terminal-attention'
 import { cn } from '@/lib/utils'
 
-import { UnreadDot } from './sidebar-session-list'
+import { UnreadDot } from './sidebar-chat-row'
 
 /**
  * FAS-107 GF6: terminals of the active project as a section INSIDE the

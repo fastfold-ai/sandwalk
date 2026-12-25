@@ -21,11 +21,12 @@ import {
 describe('chip tokens', () => {
   it('builds file, skill, and mcp chip tokens', () => {
     expect(fileChipToken('src/a.ts')).toBe('⟦@:src/a.ts⟧')
+    expect(fileChipToken('src/agent/doctor.py', 'file', 10)).toBe(
+      '⟦@:src/agent/doctor.py#L10⟧'
+    )
     expect(fileChipToken('evals', 'directory')).toBe('⟦@:evals/⟧')
     expect(skillChipToken('fold')).toBe('⟦/:fold⟧')
-    expect(mcpChipToken('linear', 'Linear')).toBe(
-      '⟦mcp:linear:Linear⟧'
-    )
+    expect(mcpChipToken('linear', 'Linear')).toBe('⟦mcp:linear:Linear⟧')
     expect(chatChipToken('abc')).toBe('⟦#:abc⟧')
   })
 })
@@ -42,7 +43,9 @@ describe('spaceAroundChips', () => {
 
 describe('parseComposerParts / serializeComposerParts', () => {
   it('parses text, file, skill, and mcp parts', () => {
-    const value = `hello ${fileChipToken('README.md')} use ${skillChipToken('fold')} with ${mcpChipToken('linear', 'Linear')}`
+    const value = `hello ${fileChipToken('README.md')} use ${skillChipToken(
+      'fold'
+    )} with ${mcpChipToken('linear', 'Linear')}`
     const parts = parseComposerParts(value)
     expect(parts).toEqual([
       { type: 'text', text: 'hello ' },
@@ -57,7 +60,9 @@ describe('parseComposerParts / serializeComposerParts', () => {
   })
 
   it('serializes # chat mention chips into Capy user messages', () => {
-    const value = `summarize ${chatChipToken('abc')} and seed ${chatChipToken('def')}`
+    const value = `summarize ${chatChipToken('abc')} and seed ${chatChipToken(
+      'def'
+    )}`
     const parts = parseComposerParts(value)
     expect(parts).toEqual([
       { type: 'text', text: 'summarize ' },
@@ -71,6 +76,16 @@ describe('parseComposerParts / serializeComposerParts', () => {
 
   it('returns a single empty text part for empty input', () => {
     expect(parseComposerParts('')).toEqual([{ type: 'text', text: '' }])
+  })
+
+  it('keeps a line reference on a file chip', () => {
+    const value = fileChipToken('src/agent/doctor.py', 'file', 10)
+    expect(parseComposerParts(value)[0]).toEqual({
+      type: 'file',
+      path: 'src/agent/doctor.py',
+      line: 10
+    })
+    expect(composerToMessage(value)).toBe('@src/agent/doctor.py L10')
   })
 })
 
@@ -91,7 +106,9 @@ describe('parseMessageParts', () => {
 
   it('parses chat mention chips in sent messages', () => {
     expect(
-      parseMessageParts(`what is this chat about ${chatChipToken('e5e47e1b-0ebc')}?`)
+      parseMessageParts(
+        `what is this chat about ${chatChipToken('e5e47e1b-0ebc')}?`
+      )
     ).toEqual([
       { type: 'text', text: 'what is this chat about ' },
       { type: 'chat', sessionId: 'e5e47e1b-0ebc' },
@@ -129,7 +146,9 @@ describe('parseMessageParts', () => {
 
 describe('composerToMessage', () => {
   it('converts chips to @path /skill mcp:Name mentions with spacing', () => {
-    const value = `${fileChipToken('a.ts')}${skillChipToken('fold')}${mcpChipToken('linear', 'Linear')}`
+    const value = `${fileChipToken('a.ts')}${skillChipToken(
+      'fold'
+    )}${mcpChipToken('linear', 'Linear')}`
     expect(composerToMessage(value)).toBe('@a.ts /fold mcp:Linear')
   })
 })

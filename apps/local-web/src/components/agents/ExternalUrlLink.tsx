@@ -1,10 +1,15 @@
 import { type ReactNode,useState } from 'react'
 
+import { isLoopbackUrl, requestOpenInBrowserPanel } from '@/lib/browser-panel'
 import { openInSystemBrowser } from '@/lib/desktop'
 import { faviconCandidatesForUrl } from '@/lib/favicon'
 import { cn } from '@/lib/utils'
 
-/** Inline external link with site favicon; opens in the system browser. */
+/**
+ * Inline external link with site favicon. Opens in the system browser,
+ * except a link to this computer (a dev server), which the chat's browser
+ * panel takes when it can. Cmd/Ctrl-click always uses the system browser.
+ */
 export function ExternalUrlLink({
   href,
   children,
@@ -30,6 +35,14 @@ export function ExternalUrlLink({
       )}
       onClick={event => {
         event.preventDefault()
+        if (
+          isLoopbackUrl(href) &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          requestOpenInBrowserPanel(event.currentTarget, href)
+        ) {
+          return
+        }
         void openInSystemBrowser(href)
       }}
     >

@@ -20,7 +20,9 @@ export function useWorkspacePanel({
   openPathRequest?: string | null
   onOpenPathRequestHandled?: () => void
   onFilesChange?: (count: number) => void
-  onNewFiles?: (files: import('@sandwalk/agent-ui-core').WorkspaceFile[]) => void
+  onNewFiles?: (
+    files: import('@sandwalk/agent-ui-core').WorkspaceFile[]
+  ) => void
 }) {
   const state = useWorkspacePanelState({
     client,
@@ -38,6 +40,7 @@ export function useWorkspacePanel({
   return {
     tabs: state.tabs,
     activePath: state.activePath,
+    revealLine: state.revealLine,
     activeTab: state.activeTab,
     active: state.active,
     openingPath: state.openingPath,

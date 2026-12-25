@@ -1,13 +1,16 @@
 import { expect, test } from '@playwright/test'
 
-const api = process.env.SANDWALK_API_URL || 'http://127.0.0.1:8787'
+import { resolveE2EEnv } from '../fixtures/env'
+
+const env = resolveE2EEnv()
 
 test('coding routes stay hidden unless the flag is on', async ({ request }) => {
-  const health = await request.get(`${api}/v1/health`)
+  const headers = env.apiKey ? { Authorization: `Bearer ${env.apiKey}` } : undefined
+  const health = await request.get(`${env.apiUrl}/v1/health`)
   expect(health.ok()).toBeTruthy()
   const body = await health.json()
   const enabled = Boolean(body?.capabilities?.codingFeatures)
-  const features = await request.get(`${api}/v1/coding-agents`)
+  const features = await request.get(`${env.apiUrl}/v1/coding-agents`, { headers })
   expect(features.ok()).toBeTruthy()
   expect((await features.json()).enabled).toBe(enabled)
 })

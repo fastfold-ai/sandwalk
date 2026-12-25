@@ -63,11 +63,17 @@ export function OpenRemoteWindowDialog({
   open,
   onOpenChange,
   initialUrl,
+  initialSshTarget,
+  continueSessionId = null,
   hideLauncherAfterOpen = false
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   initialUrl?: string | null
+  /** `user@host` to connect to right away, skipping the host list. */
+  initialSshTarget?: string | null
+  /** Chat to send to the machine once connected; the window opens on it. */
+  continueSessionId?: string | null
   /** When true (Welcome Home), hide this window after a remote opens. */
   hideLauncherAfterOpen?: boolean
 }) {
@@ -286,13 +292,43 @@ export function OpenRemoteWindowDialog({
       if (res.remoteApiKey) {
         persistRememberedApiKey(res.localUrl, res.remoteApiKey)
       }
+      let route = '/agents/new'
+      if (continueSessionId) {
+        const moving: SshBootstrapStep = {
+          step: 'continue',
+          status: 'running',
+          detail: `Moving this chat to ${remoteHostLabel}...`
+        }
+        setSshSteps([...(res.steps || []), moving])
+        const moved = await localClient.continueSessionOnRemote(
+          continueSessionId,
+          { baseUrl: res.localUrl, apiKey: res.remoteApiKey || null }
+        )
+        route = `/agents/${moved.session.id}`
+        setSshSteps([
+          ...(res.steps || []),
+          {
+            ...moving,
+            status: 'completed',
+            detail: moved.repositoryPath
+              ? `Chat and repository are on ${remoteHostLabel}`
+              : `Chat is on ${remoteHostLabel}`
+          }
+        ])
+        if (moved.notes.length > 0) {
+          toast.message(`Continued on ${remoteHostLabel}`, {
+            description: moved.notes.join(' '),
+            duration: 12_000
+          })
+        }
+      }
       await openDesktopWindow({
         backendUrl: res.localUrl,
         apiKey: res.remoteApiKey || null,
         title: remoteHostLabel,
         hostname: remoteHostLabel,
         platform: remotePlatform,
-        route: '/agents/new',
+        route,
         focusExisting: true
       })
       onOpenChange(false)
@@ -307,6 +343,23 @@ export function OpenRemoteWindowDialog({
       setBusy(false)
     }
   }
+
+  // Opened for one host from the "Run on" picker: connect without making
+  // the user pick it a second time. Runs once per open.
+  const autoConnectedRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!open) {
+      autoConnectedRef.current = null
+      return
+    }
+    const target = initialSshTarget?.trim()
+    if (!target || autoConnectedRef.current === target) return
+    autoConnectedRef.current = target
+    setConnectMode('ssh')
+    setSshTarget(target)
+    void runSshConnect(target)
+    // `runSshConnect` is recreated every render; the ref above guards reruns.
+  }, [initialSshTarget, open])
 
   const handleOpenSshConfig = async () => {
     try {
@@ -343,9 +396,11 @@ export function OpenRemoteWindowDialog({
           <div className="flex items-center justify-between pr-6">
             <DialogTitle className="flex items-center gap-2 text-sm font-medium">
               <span>
-                {connectMode === 'ssh'
-                  ? 'Connect via SSH'
-                  : 'Connect via Direct URL / LAN'}
+                {continueSessionId
+                  ? 'Continue on a remote machine'
+                  : connectMode === 'ssh'
+                    ? 'Connect via SSH'
+                    : 'Connect via Direct URL / LAN'}
               </span>
             </DialogTitle>
             <button

@@ -39,7 +39,11 @@ from agent.sandbox_backend.provisioning import (
 )
 from agent.sandbox_backend.resolve import resolve_deepagents_backend
 from agent.sandbox_backend.runtime import _run_modal_blocking
-from agent.sandbox_backend.seed import _seed_modal_workspace, wait_until_seeded
+from agent.sandbox_backend.seed import (
+    _seed_modal_workspace,
+    refresh_from_host,
+    wait_until_seeded,
+)
 from agent.sandbox_backend.skills_route import (
     _command_targets_skills,
     _compose_modal_with_local_skills,
@@ -74,6 +78,7 @@ __all__ = [
     "resolve_deepagents_backend",
     "sandbox_backend_from_config",
     "unregister_handle",
+    "refresh_from_host",
     "wait_until_seeded",
     "wrap_backend_for_host_workspace",
     "workspace_relative_tool_path",

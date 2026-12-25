@@ -42,6 +42,7 @@ import { applyCapyOpenSplit, parseGridLayout } from '@/lib/capy-ui'
 import { setChatDateBoosts } from '@/lib/chat-date-boost'
 import { isAboutDesktopWindow } from '@/lib/desktop'
 import { isDraftAgentSessionId, sessionRoutePath } from '@/lib/draft-agent'
+import { useDraftRepository } from '@/lib/draft-repository'
 import {
   refreshInstalledAgents,
   useExternalAgentActions
@@ -557,6 +558,36 @@ export default function App() {
     sessionIdRef: ui.sessionIdRef,
     setSessions: bootstrap.setSessions,
     onUiCommand: payload => {
+      if (payload.action === 'refresh_terminals') {
+        const seen = useTerminalsStore.getState().revision
+        void externalClient?.listTerminals().then(list => {
+          useTerminalsStore.getState().setAll(list, seen)
+        })
+        return
+      }
+      if (payload.action === 'open_agent_terminal') {
+        const terminalId =
+          typeof payload.terminalId === 'string' ? payload.terminalId : null
+        const sessionId =
+          typeof payload.sessionId === 'string' ? payload.sessionId : null
+        if (!terminalId || !sessionId) return
+        const seen = useTerminalsStore.getState().revision
+        void externalClient?.listTerminals().then(list => {
+          useTerminalsStore.getState().setAll(list, seen)
+        })
+        window.dispatchEvent(
+          new CustomEvent('sandwalk:open-agent-terminal', {
+            detail: {
+              sessionId,
+              terminalId,
+              command:
+                typeof payload.command === 'string' ? payload.command : undefined,
+              background: Boolean(payload.background)
+            }
+          })
+        )
+        return
+      }
       if (payload.action === 'open_item') {
         // Capy launched a CLI terminal or imported a chat server-side;
         // bring it into the strip and route to it.
@@ -1301,11 +1332,13 @@ export default function App() {
     isProjectHome: route.isProjectHome,
     sessionTitle: context.session?.title
   })
-  // Draft chats in a project get Files so shared project folder is reachable.
+  // Draft chats in a project or a repository get Files for that folder.
+  const draftRepository = useDraftRepository(state => state.repository)
   const canShowFilesPanel = Boolean(
     route.sessionId &&
       (!isDraftAgentSessionId(route.sessionId) ||
-        Boolean(context.activeProjectId))
+        Boolean(context.activeProjectId) ||
+        Boolean(draftRepository?.exists))
   )
 
   if (isAboutDesktopWindow() || location.pathname === '/about') {
@@ -1353,6 +1386,8 @@ export default function App() {
       open={windowMenu.remoteOpen}
       onOpenChange={windowMenu.setRemoteOpen}
       initialUrl={windowMenu.remoteInitialUrl}
+      initialSshTarget={windowMenu.remoteInitialSshTarget}
+      continueSessionId={windowMenu.remoteContinueSessionId}
       hideLauncherAfterOpen={hideLauncherAfterOpen}
     />
   )

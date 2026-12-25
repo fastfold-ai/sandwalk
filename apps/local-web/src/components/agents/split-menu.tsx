@@ -2,12 +2,12 @@ import { MessageSquare, SquareTerminal } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 import { SandwalkMark } from '@/components/SandwalkMark'
-import { shortcutLabel } from '@/lib/shortcut-label'
 import {
   CLI_HARNESS_PRESETS,
   type PaneSplitDirection,
   type PaneSplitTarget
 } from '@/lib/pane-split'
+import { shortcutLabel } from '@/lib/shortcut-label'
 
 import { ExternalAgentIcon, isExternalAgentKind } from './ExternalAgentIcon'
 import { SplitDownIcon, SplitRightIcon } from './split-icons'

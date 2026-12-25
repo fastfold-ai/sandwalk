@@ -329,7 +329,10 @@ export function SessionTabs({
       })
     }
     if (openTabIds) {
+      const seen = new Set<string>()
       for (const id of openTabIds) {
+        if (seen.has(id)) continue
+        seen.add(id)
         const group = groupsById.get(id)
         if (group) {
           items.push({

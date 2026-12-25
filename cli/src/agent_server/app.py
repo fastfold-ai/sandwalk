@@ -385,6 +385,9 @@ def create_app(
     from agent_server.capy import bind_capy_deps
 
     bind_capy_deps(deps)
+    from agent_server.agent_command_terminals import bind_agent_terminal_deps
+
+    bind_agent_terminal_deps(deps)
 
     app.add_middleware(
         TrustedHostMiddleware,
