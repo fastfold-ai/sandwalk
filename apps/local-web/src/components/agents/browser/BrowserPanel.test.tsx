@@ -93,7 +93,12 @@ describe('BrowserPanel', () => {
     shell.emit = null
     shell.fail = null
     shell.requests = []
-    useBrowserPanel.setState({ pages: {}, requests: {} })
+    useBrowserPanel.setState({
+      pages: {},
+      requests: {},
+      tabs: {},
+      activeTabId: {}
+    })
   })
   afterEach(() => cleanup())
 
@@ -141,6 +146,22 @@ describe('BrowserPanel', () => {
       'http://localhost:5173'
     )
     expect(chip.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('stops a listed server', async () => {
+    const client = makeClient({
+      previewServers: vi.fn().mockResolvedValue({
+        servers: [
+          { port: 5173, pid: 42, command: 'node', url: 'http://localhost:5173' }
+        ]
+      }),
+      stopPreviewServer: vi.fn().mockResolvedValue({ stopped: true })
+    })
+    render(<BrowserPanel client={client} sessionId="s1" />)
+    fireEvent.click(await screen.findByLabelText('Stop server on port 5173'))
+    await waitFor(() =>
+      expect(client.stopPreviewServer).toHaveBeenCalledWith('s1', 42)
+    )
   })
 
   it('does not ask a remote machine for its local servers', async () => {

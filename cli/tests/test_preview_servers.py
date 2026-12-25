@@ -115,3 +115,28 @@ def test_lists_and_stops_only_servers_from_the_chat_folder(
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=10)
+
+
+@pytest.mark.skipif(shutil.which("lsof") is None, reason="needs lsof")
+def test_snapshot_reads_a_local_page(client: TestClient, tmp_path: Path) -> None:
+    folder = tmp_path / "site"
+    folder.mkdir()
+    (folder / "index.html").write_text(
+        "<html><head><title>Demo</title></head><body><h1>Hello preview</h1></body></html>"
+    )
+    session = client.post(
+        "/v1/sessions", json={"title": "Snap", "workspacePath": str(folder)}
+    ).json()
+    proc, port = _serve(folder)
+    try:
+        snap = client.post(
+            f"/v1/sessions/{session['id']}/preview/snapshot",
+            json={"url": f"http://127.0.0.1:{port}/"},
+        )
+        assert snap.status_code == 200
+        body = snap.json()
+        assert body["title"] == "Demo"
+        assert "Hello preview" in body["text"]
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)

@@ -64,7 +64,10 @@ def build_system_prompt(
     flags = knowledge_flags(config=config)
 
     compact_support = flags.level in {"medium", "low"}
-    parts: list[str] = [identity_text(flags.identity)]
+    work_profile = "coding"
+    if config is not None:
+        work_profile = str(config.get("agent.work_profile") or "coding")
+    parts: list[str] = [identity_text(flags.identity, work_profile)]
 
     parts.append(
         build_workspace_section(
@@ -75,10 +78,10 @@ def build_system_prompt(
     )
     parts.append(build_credentials_section())
 
-    plan_mode = bool(getattr(session, "config", None) and session.config.get("agent.plan_preview", False))
-    parts.append(
-        build_mode_section(plan_mode=plan_mode, workspace_path=workspace_path)
+    plan_mode = bool(
+        getattr(session, "config", None) and session.config.get("agent.plan_preview", False)
     )
+    parts.append(build_mode_section(plan_mode=plan_mode, workspace_path=workspace_path))
 
     if project_context and str(project_context).strip():
         parts.append("\n## Project Context\n")
@@ -113,7 +116,11 @@ def build_system_prompt(
     if not flags.omit_workflow_index:
         parts.append(build_knowledge_sections())
 
-    synth = synthesis_text(omit=flags.omit_synthesis, short=flags.short_synthesis)
+    synth = synthesis_text(
+        omit=flags.omit_synthesis,
+        short=flags.short_synthesis,
+        work_profile=work_profile,
+    )
     if synth:
         parts.append(synth)
 

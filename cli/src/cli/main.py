@@ -7,6 +7,7 @@ from pathlib import Path
 from cli.app import app
 
 SUBCOMMANDS = {
+    "coding",
     "config",
     "data",
     "tool",

@@ -3531,6 +3531,7 @@ export class LocalAgentClient
         model: changes.model,
         openai_base_url: changes.openaiBaseUrl,
         agent_profile: changes.agentProfile,
+        work_profile: changes.workProfile,
         tool_mode: changes.toolMode,
         knowledge_level: changes.knowledgeLevel,
         reasoning_effort: changes.reasoningEffort,
@@ -5052,6 +5053,7 @@ export class LocalAgentClient
     ahead: number
     behind: number
     files: Array<{ code: string; path: string }>
+    originUrl?: string | null
   }> {
     return this.request(`/sessions/${encodeURIComponent(sessionId)}/git/status`, { signal })
   }
@@ -5213,6 +5215,78 @@ export class LocalAgentClient
     return this.request(
       `/sessions/${encodeURIComponent(sessionId)}/preview/servers`,
       { signal }
+    )
+  }
+
+  githubStatus(signal?: AbortSignal): Promise<{
+    signedIn: boolean
+    login?: string
+    detail?: string
+  }> {
+    return this.request('/github/status', { signal })
+  }
+
+  githubRepos(
+    q = '',
+    signal?: AbortSignal
+  ): Promise<{
+    repos: Array<{
+      fullName: string
+      cloneUrl: string
+      private: boolean
+      description?: string | null
+    }>
+  }> {
+    const query = q ? `?q=${encodeURIComponent(q)}` : ''
+    return this.request(`/github/repos${query}`, { signal })
+  }
+
+  createGitHubRepo(
+    name: string,
+    path: string,
+    privateRepo = true,
+    signal?: AbortSignal
+  ): Promise<{ repo: Record<string, unknown>; path: string }> {
+    return this.request('/github/repos', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name, path, private: privateRepo }),
+      signal
+    })
+  }
+
+  createGitHubPull(
+    payload: {
+      owner: string
+      repo: string
+      title: string
+      head: string
+      base?: string
+      body?: string
+    },
+    signal?: AbortSignal
+  ): Promise<Record<string, unknown>> {
+    return this.request('/github/pulls', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal
+    })
+  }
+
+  previewSnapshot(
+    sessionId: string,
+    url: string,
+    signal?: AbortSignal
+  ): Promise<{ url: string; title: string; text: string }> {
+    return this.request(
+      `/sessions/${encodeURIComponent(sessionId)}/preview/snapshot`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ url }),
+        signal
+      }
     )
   }
 

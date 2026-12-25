@@ -38,6 +38,7 @@ import { useLatestRef } from '@/hooks/useLatestRef'
 import { useMacDesktopOverlay } from '@/hooks/useMacDesktopOverlay'
 import { useOfflineStatus } from '@/hooks/useOfflineStatus'
 import { notifyMissedCompletions } from '@/lib/browser-notifications'
+import { useBrowserPanel } from '@/lib/browser-panel'
 import { applyCapyOpenSplit, parseGridLayout } from '@/lib/capy-ui'
 import { setChatDateBoosts } from '@/lib/chat-date-boost'
 import { isAboutDesktopWindow } from '@/lib/desktop'
@@ -563,6 +564,19 @@ export default function App() {
         void externalClient?.listTerminals().then(list => {
           useTerminalsStore.getState().setAll(list, seen)
         })
+        return
+      }
+      if (payload.action === 'open_browser') {
+        const sessionId =
+          typeof payload.sessionId === 'string' ? payload.sessionId : null
+        const url = typeof payload.url === 'string' ? payload.url : null
+        if (!sessionId || !url) return
+        useBrowserPanel.getState().show(sessionId, { kind: 'url', url })
+        window.dispatchEvent(
+          new CustomEvent('sandwalk:open-browser-panel', {
+            detail: { sessionId, url }
+          })
+        )
         return
       }
       if (payload.action === 'open_agent_terminal') {

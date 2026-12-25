@@ -24,6 +24,8 @@ def config_set(key: str, value: str):
         console.print(
             f"  [green]Set[/green] {key} = {cfg.get('agent.profile')} (applied preset settings)"
         )
+    elif key == "agent.work_profile":
+        console.print(f"  [green]Set[/green] {key} = {cfg.get('agent.work_profile')}")
     else:
         console.print(f"  [green]Set[/green] {key} = {value}")
 

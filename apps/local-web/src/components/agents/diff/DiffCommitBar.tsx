@@ -34,6 +34,42 @@ export function DiffCommitBar({
   const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; error: boolean } | null>(null)
+  const [originUrl, setOriginUrl] = useState<string | null>(null)
+
+  useEffect(() => {
+    client
+      .gitStatus(sessionId)
+      .then(status => setOriginUrl(status.originUrl ?? null))
+      .catch(() => setOriginUrl(null))
+  }, [client, sessionId, dirtyCount])
+
+  const createPull = async () => {
+    const match = originUrl?.match(/github\.com[:/](.+?)\/(.+?)(?:\.git)?$/)
+    if (!match || !branch) {
+      setNote({ text: 'This folder has no GitHub origin.', error: true })
+      return
+    }
+    setBusy(true)
+    try {
+      const pr = await client.createGitHubPull({
+        owner: match[1],
+        repo: match[2],
+        title: message.trim() || `Update ${branch}`,
+        head: branch,
+        base: 'main',
+        body: message.trim()
+      })
+      const url = typeof pr.html_url === 'string' ? pr.html_url : 'Pull request created.'
+      setNote({ text: url, error: false })
+    } catch (cause) {
+      setNote({
+        text: cause instanceof Error ? cause.message : 'Could not create the pull request.',
+        error: true
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
   const menuRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
@@ -130,6 +166,14 @@ export function DiffCommitBar({
             </span>
           ) : null}
         </span>
+        <button
+          type="button"
+          disabled={busy || !originUrl}
+          onClick={() => void createPull()}
+          className="text-muted-foreground hover:text-foreground inline-flex h-7 items-center rounded-md px-2 text-xs disabled:opacity-40"
+        >
+          Create PR
+        </button>
         <div ref={menuRef} className="relative flex">
           <button
             type="button"

@@ -230,7 +230,7 @@ pub async fn browser_panel_set_visible(
     }
 }
 
-/// `action` is one of `back`, `forward`, `reload`.
+/// `action` is one of `back`, `forward`, `reload`, `pick`.
 #[tauri::command]
 pub async fn browser_panel_action(
     window: tauri::Window,
@@ -244,6 +244,11 @@ pub async fn browser_panel_action(
         "back" => panel.eval("history.back()").map_err(|e| e.to_string()),
         "forward" => panel.eval("history.forward()").map_err(|e| e.to_string()),
         "reload" => panel.reload().map_err(|e| e.to_string()),
+        "pick" => panel
+            .eval(
+                "document.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();var t=e.target;if(!t)return;var text=(t.innerText||'').trim().slice(0,80);var sel=t.id?('#'+t.id):t.tagName.toLowerCase();document.title='SANDWALK_PICK:'+JSON.stringify({tag:t.tagName,text:text,selector:sel});},{once:true,capture:true});",
+            )
+            .map_err(|e| e.to_string()),
         _ => Err(format!("Unknown browser action: {action}")),
     }
 }

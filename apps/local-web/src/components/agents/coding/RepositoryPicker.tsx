@@ -55,6 +55,9 @@ export function RepositoryPicker({
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [repositories, setRepositories] = useState<AgentRepository[]>([])
+  const [githubRepos, setGithubRepos] = useState<
+    Array<{ fullName: string; cloneUrl: string; private: boolean }>
+  >([])
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(() => {
@@ -62,6 +65,12 @@ export function RepositoryPicker({
       .listRepositories()
       .then(setRepositories)
       .catch(() => setRepositories([]))
+    if (typeof client.githubRepos === 'function') {
+      client
+        .githubRepos()
+        .then(result => setGithubRepos(result.repos))
+        .catch(() => setGithubRepos([]))
+    }
   }, [client])
 
   useEffect(() => {
@@ -245,6 +254,28 @@ export function RepositoryPicker({
               No repositories match. Paste a folder path to add one, or a git
               URL to clone it.
             </p>
+          ) : null}
+          {githubRepos.length ? (
+            <>
+              <div className="text-muted-foreground px-2 py-1 text-[11px] font-medium">
+                GitHub
+              </div>
+              {githubRepos
+                .filter(repo => !needle || repo.fullName.toLowerCase().includes(needle))
+                .slice(0, 8)
+                .map(repo => (
+                  <button
+                    key={repo.fullName}
+                    type="button"
+                    disabled={busy}
+                    className="hover:bg-muted flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm disabled:opacity-60"
+                    onClick={() => void clone(repo.cloneUrl)}
+                  >
+                    <GitBranch className="text-muted-foreground size-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{repo.fullName}</span>
+                  </button>
+                ))}
+            </>
           ) : null}
           {typedUrl ? (
             <button

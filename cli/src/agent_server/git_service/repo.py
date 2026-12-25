@@ -11,7 +11,9 @@ class GitError(RuntimeError):
     pass
 
 
-def run_git(cwd: str | Path, *args: str, check: bool = True, env: dict[str, str] | None = None) -> str:
+def run_git(
+    cwd: str | Path, *args: str, check: bool = True, env: dict[str, str] | None = None
+) -> str:
     proc = subprocess.run(
         ["git", *args],
         cwd=str(cwd),
@@ -33,6 +35,7 @@ class GitStatus:
     ahead: int
     behind: int
     files: list[dict[str, str]]
+    origin_url: str | None = None
 
     def to_payload(self) -> dict[str, object]:
         return {
@@ -42,6 +45,7 @@ class GitStatus:
             "ahead": self.ahead,
             "behind": self.behind,
             "files": self.files,
+            "originUrl": self.origin_url,
         }
 
 
@@ -68,6 +72,7 @@ class GitRepo:
                 ahead=0,
                 behind=0,
                 files=[],
+                origin_url=None,
             )
         branch = None
         detached = False
@@ -89,6 +94,11 @@ class GitRepo:
             behind, ahead = int(left), int(right)
         except (GitError, ValueError):
             pass
+        origin_url = None
+        try:
+            origin_url = run_git(self.cwd, "remote", "get-url", "origin").strip() or None
+        except GitError:
+            origin_url = None
         return GitStatus(
             branch=branch,
             detached=detached,
@@ -96,6 +106,7 @@ class GitRepo:
             ahead=ahead,
             behind=behind,
             files=files,
+            origin_url=origin_url,
         )
 
     def branches(self) -> list[str]:

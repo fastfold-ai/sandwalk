@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   browserPageFor,
   browserRequestFor,
+  browserTabsFor,
   browserUrlLabel,
   isLoopbackUrl,
   normalizeBrowserUrl,
   OPEN_IN_BROWSER_PANEL_EVENT,
+  requestAddBrowserToChat,
   requestOpenInBrowserPanel,
   useBrowserPanel
 } from '@/lib/browser-panel'
@@ -70,7 +72,12 @@ describe('browserUrlLabel', () => {
 
 describe('useBrowserPanel', () => {
   beforeEach(() => {
-    useBrowserPanel.setState({ pages: {}, requests: {} })
+    useBrowserPanel.setState({
+      pages: {},
+      requests: {},
+      tabs: {},
+      activeTabId: {}
+    })
   })
 
   const state = () => useBrowserPanel.getState()
@@ -116,6 +123,28 @@ describe('useBrowserPanel', () => {
     })
   })
 
+  it('keeps more than one tab and switches between them', () => {
+    state().show('s1', { kind: 'url', url: 'https://example.com/' })
+    state().openTab('s1', { kind: 'url', url: 'http://localhost:5173/' })
+    expect(browserTabsFor(state().tabs, 's1')).toHaveLength(2)
+    expect(browserPageFor(state().pages, 's1')).toEqual({
+      kind: 'url',
+      url: 'http://localhost:5173/'
+    })
+    const first = browserTabsFor(state().tabs, 's1')[0]
+    state().selectTab('s1', first.id)
+    expect(browserPageFor(state().pages, 's1')).toEqual({
+      kind: 'url',
+      url: 'https://example.com/'
+    })
+    state().renameTab('s1', 'Docs')
+    expect(browserTabsFor(state().tabs, 's1')[0].title).toBe('Docs')
+    state().closeTab('s1', first.id)
+    expect(browserTabsFor(state().tabs, 's1')).toHaveLength(1)
+    state().closeTab('s1', browserTabsFor(state().tabs, 's1')[0].id)
+    expect(browserPageFor(state().pages, 's1')).toEqual({ kind: 'start' })
+  })
+
   it('ignores a late page event once a site is showing', () => {
     state().show('s1', { kind: 'url', url: 'https://example.com/' })
     state().show('s1', { kind: 'site', siteId: 'site-1' })
@@ -131,6 +160,19 @@ describe('useBrowserPanel', () => {
     state().show('s1', { kind: 'url', url: 'https://example.com/' })
     state().reload('s1')
     expect(browserRequestFor(state().requests, 's1').nonce).toBe(2)
+  })
+})
+
+describe('requestAddBrowserToChat', () => {
+  it('sends the selected page text to the chat', () => {
+    const seen: string[] = []
+    const onAdd = (event: Event) => {
+      seen.push((event as CustomEvent<{ text: string }>).detail.text)
+    }
+    window.addEventListener('sandwalk:add-browser-to-chat', onAdd)
+    requestAddBrowserToChat('button Save')
+    window.removeEventListener('sandwalk:add-browser-to-chat', onAdd)
+    expect(seen).toEqual(['button Save'])
   })
 })
 

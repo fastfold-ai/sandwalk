@@ -7,6 +7,11 @@ import { Check, ChevronDown, Loader, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { SpecialistAvatar } from '@/components/agents/SpecialistsView'
+import {
+  type WorkProfile,
+  WorkProfileControl,
+  workProfileFromSettings
+} from '@/components/agents/WorkProfileControl'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -78,6 +83,8 @@ export function AgentPromptsView({
   const [error, setError] = useState<string | null>(null)
   const [knowledgeLevel, setKnowledgeLevel] = useState<KnowledgeLevel>('high')
   const [savingLevel, setSavingLevel] = useState(false)
+  const [workProfile, setWorkProfile] = useState<WorkProfile>('coding')
+  const [savingProfile, setSavingProfile] = useState(false)
   const budgetRef = useRef(budget)
   budgetRef.current = budget
   const specialistsRef = useRef(specialists)
@@ -95,6 +102,7 @@ export function AgentPromptsView({
       .then(settings => {
         if (!controller.signal.aborted) {
           setKnowledgeLevel(knowledgeLevelFromSettings(settings))
+          setWorkProfile(workProfileFromSettings(settings.workProfile))
         }
       })
       .catch(() => {
@@ -223,6 +231,25 @@ export function AgentPromptsView({
     [connected, fetchBudget, onUpdateRuntimeSettings]
   )
 
+  const handleWorkProfile = useCallback(
+    async (next: WorkProfile) => {
+      if (!connected || next === workProfile) return
+      setWorkProfile(next)
+      setSavingProfile(true)
+      setError(null)
+      try {
+        const updated = await onUpdateRuntimeSettings({ workProfile: next })
+        setWorkProfile(workProfileFromSettings(updated.workProfile))
+        await fetchBudget(undefined, true)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : String(err))
+      } finally {
+        setSavingProfile(false)
+      }
+    },
+    [connected, fetchBudget, onUpdateRuntimeSettings, workProfile]
+  )
+
   return (
     <ScrollArea className="flex-1">
       <div className="mx-auto w-full max-w-7xl space-y-8 px-4 pt-6 pb-6 md:px-6 md:pt-8 md:pb-8">
@@ -252,6 +279,11 @@ export function AgentPromptsView({
             value={knowledgeLevel}
             saving={savingLevel}
             onChange={handleKnowledgeLevel}
+          />
+          <WorkProfileControl
+            value={workProfile}
+            disabled={!connected || savingProfile}
+            onChange={next => void handleWorkProfile(next)}
           />
 
           <section className="space-y-1.5">

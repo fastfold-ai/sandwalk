@@ -86,6 +86,9 @@ DEFAULTS_AGENT = {
     "agent.quality_gate_max_next_steps": 3,
     "agent.synthesis_style": "standard",
     "agent.profile": "research",
+    # coding is the default working mode. science turns on the domain
+    # synthesis rules. The identity stays general either way.
+    "agent.work_profile": "coding",
     # Active specialist slug for interactive/batch CLI runs (empty = global).
     "agent.cli_specialist": "",
     # CLI-only sandbox preference (Local vs Modal). Independent of web

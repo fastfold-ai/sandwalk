@@ -3,11 +3,15 @@ import type { Site } from '@sandwalk/agent-ui-core'
 import {
   ArrowLeft,
   ArrowRight,
+  Camera,
+  Crosshair,
   ExternalLink,
   Globe2,
   LayoutTemplate,
+  Plus,
   RefreshCw,
   Server,
+  Square,
   X
 } from 'lucide-react'
 import {
@@ -26,8 +30,10 @@ import {
   type BrowserPage,
   browserPageFor,
   browserRequestFor,
+  browserTabsFor,
   browserUrlLabel,
   normalizeBrowserUrl,
+  requestAddBrowserToChat,
   useBrowserPanel
 } from '@/lib/browser-panel'
 import { openInSystemBrowser } from '@/lib/desktop'
@@ -74,6 +80,12 @@ export function BrowserPanel({
   const showPage = useBrowserPanel(state => state.show)
   const follow = useBrowserPanel(state => state.follow)
   const reload = useBrowserPanel(state => state.reload)
+  const tabs = useBrowserPanel(state => browserTabsFor(state.tabs, sessionId))
+  const activeTabId = useBrowserPanel(state => state.activeTabId[sessionId] ?? '')
+  const openTab = useBrowserPanel(state => state.openTab)
+  const closeTab = useBrowserPanel(state => state.closeTab)
+  const selectTab = useBrowserPanel(state => state.selectTab)
+  const renameTab = useBrowserPanel(state => state.renameTab)
   const native = nativeBrowserAvailable()
   // Port numbers only mean something when the server is on this computer.
   const localBackend = isLocalBackendUrl(readStoredBackendUrl())
@@ -83,7 +95,10 @@ export function BrowserPanel({
   const [address, setAddress] = useState(page.kind === 'url' ? page.url : '')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [picking, setPicking] = useState(false)
+  const [shotNote, setShotNote] = useState<string | null>(null)
   const webview = useRef<NativeWebviewHandle | null>(null)
+  const frameRef = useRef<HTMLIFrameElement | null>(null)
 
   const show = useCallback(
     (next: BrowserPage) => showPage(sessionId, next),
@@ -164,11 +179,28 @@ export function BrowserPanel({
           // Remember where the user ended up, without asking for a reload.
           follow(sessionId, event.url)
         }
+      } else if (event.kind === 'title' && event.title) {
+        if (event.title.startsWith('SANDWALK_PICK:')) {
+          try {
+            const picked = JSON.parse(event.title.slice('SANDWALK_PICK:'.length)) as {
+              tag?: string
+              text?: string
+              selector?: string
+            }
+            const label = [picked.selector, picked.text].filter(Boolean).join(' ')
+            requestAddBrowserToChat(label || 'Selected element')
+          } catch {
+            requestAddBrowserToChat(event.title)
+          }
+          setPicking(false)
+          return
+        }
+        renameTab(sessionId, event.title)
       } else if (event.kind === 'blocked') {
         setError('That address belongs to Sandwalk and cannot be opened here.')
       }
     },
-    [follow, sessionId]
+    [follow, renameTab, sessionId]
   )
 
   // A load that fails reports nothing, so never spin forever.
@@ -182,8 +214,97 @@ export function BrowserPanel({
   const site =
     page.kind === 'site' ? sites.find(row => row.id === page.siteId) : null
 
+  const stopServer = (pid: number) => {
+    void client
+      .stopPreviewServer(sessionId, pid)
+      .then(() => setServers(current => current.filter(server => server.pid !== pid)))
+      .catch(() => setError('Could not stop that server.'))
+  }
+
+  const takeScreenshot = () => {
+    const frame = frameRef.current
+    try {
+      const doc = frame?.contentDocument
+      const text = doc?.body?.innerText?.trim().slice(0, 1200)
+      const title = doc?.title || (currentUrl ? browserUrlLabel(currentUrl) : 'Page')
+      const note = text
+        ? `Screenshot of ${title}\n${text}`
+        : `Screenshot of ${currentUrl || title}`
+      requestAddBrowserToChat(note)
+      setShotNote('Page snapshot added to the chat.')
+    } catch {
+      requestAddBrowserToChat(`Screenshot of ${currentUrl || 'the open page'}`)
+      setShotNote('Page snapshot added to the chat.')
+    }
+  }
+
+  const startPicker = () => {
+    setPicking(true)
+    if (native) {
+      webview.current?.run('pick')
+      return
+    }
+    const doc = frameRef.current?.contentDocument
+    if (!doc) {
+      setError('Pick an element on a local page, or use the desktop app.')
+      setPicking(false)
+      return
+    }
+    const onClick = (event: MouseEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const text = (target.textContent || '').trim().slice(0, 80)
+      const selector = target.id
+        ? `#${target.id}`
+        : `${target.tagName.toLowerCase()}${target.className ? `.${String(target.className).trim().split(/\s+/).slice(0, 2).join('.')}` : ''}`
+      requestAddBrowserToChat(`${selector}${text ? ` ${text}` : ''}`)
+      setPicking(false)
+      doc.removeEventListener('click', onClick, true)
+    }
+    doc.addEventListener('click', onClick, true)
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-col" data-browser-panel={sessionId}>
+      {tabs.length > 0 ? (
+        <div className="border-border/60 flex h-8 shrink-0 items-center gap-0.5 overflow-x-auto border-b px-1">
+          {tabs.map(tab => (
+            <div
+              key={tab.id}
+              className={cn(
+                'flex h-6 max-w-[10rem] items-center rounded-md',
+                tab.id === activeTabId ? 'bg-muted text-foreground' : 'text-muted-foreground'
+              )}
+            >
+              <button
+                type="button"
+                className="truncate px-2 text-[11px]"
+                onClick={() => selectTab(sessionId, tab.id)}
+              >
+                {tab.title}
+              </button>
+              <button
+                type="button"
+                aria-label={`Close ${tab.title}`}
+                className="pr-1"
+                onClick={() => closeTab(sessionId, tab.id)}
+              >
+                <X className="size-3" />
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            aria-label="New browser tab"
+            className="text-muted-foreground hover:text-foreground inline-flex size-6 items-center justify-center"
+            onClick={() => openTab(sessionId)}
+          >
+            <Plus className="size-3.5" />
+          </button>
+        </div>
+      ) : null}
       <header className="sandwalk-shell-nav-strip relative z-20 flex shrink-0 items-center gap-0.5 px-1.5 py-1">
         <ToolbarButton
           label="Back"
@@ -225,6 +346,20 @@ export function BrowserPanel({
           />
         </form>
         <ToolbarButton
+          label="Screenshot"
+          disabled={!currentUrl}
+          onClick={takeScreenshot}
+        >
+          <Camera className="size-3.5" />
+        </ToolbarButton>
+        <ToolbarButton
+          label={picking ? 'Pick an element' : 'Select element'}
+          disabled={!currentUrl}
+          onClick={startPicker}
+        >
+          <Crosshair className="size-3.5" />
+        </ToolbarButton>
+        <ToolbarButton
           label="Open in your browser"
           disabled={!currentUrl}
           onClick={() => {
@@ -246,18 +381,28 @@ export function BrowserPanel({
           aria-label="Servers and sites of this chat"
         >
           {servers.map(server => (
-            <Chip
-              key={`${server.pid}-${server.port}`}
-              title={`${server.command} (pid ${server.pid})`}
-              active={
-                currentUrl !== null &&
-                browserUrlLabel(currentUrl) === browserUrlLabel(server.url)
-              }
-              onClick={() => show({ kind: 'url', url: server.url })}
-            >
-              <Server className="size-3" />
-              {browserUrlLabel(server.url)}
-            </Chip>
+            <span key={`${server.pid}-${server.port}`} className="inline-flex items-center">
+              <Chip
+                title={`${server.command} (pid ${server.pid})`}
+                active={
+                  currentUrl !== null &&
+                  browserUrlLabel(currentUrl) === browserUrlLabel(server.url)
+                }
+                onClick={() => show({ kind: 'url', url: server.url })}
+              >
+                <Server className="size-3" />
+                {browserUrlLabel(server.url)}
+              </Chip>
+              <button
+                type="button"
+                aria-label={`Stop server on port ${server.port}`}
+                title="Stop server"
+                className="text-muted-foreground hover:text-foreground -ml-1 inline-flex size-5 items-center justify-center"
+                onClick={() => stopServer(server.pid)}
+              >
+                <Square className="size-2.5 fill-current" />
+              </button>
+            </span>
           ))}
           {sites.map(row => (
             <Chip
@@ -276,6 +421,14 @@ export function BrowserPanel({
       {error ? (
         <p role="alert" className="text-destructive shrink-0 px-3 py-1.5 text-xs">
           {error}
+        </p>
+      ) : null}
+      {shotNote ? (
+        <p className="text-muted-foreground shrink-0 px-3 py-1 text-xs">{shotNote}</p>
+      ) : null}
+      {picking ? (
+        <p className="text-muted-foreground shrink-0 px-3 py-1 text-xs">
+          Click an element on the page to add it to the chat.
         </p>
       ) : null}
 
@@ -302,6 +455,7 @@ export function BrowserPanel({
         ) : (
           <iframe
             key={request.nonce}
+            ref={frameRef}
             title="Web page"
             src={request.url}
             sandbox={FRAME_SANDBOX}

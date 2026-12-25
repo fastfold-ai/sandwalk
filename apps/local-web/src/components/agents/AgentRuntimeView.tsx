@@ -7,6 +7,10 @@ import { BusyConfirmOverlay } from '@/components/BusyConfirmOverlay'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
+import {
+  WorkProfileControl,
+  workProfileFromSettings
+} from './WorkProfileControl'
 import { RuntimeCapacitySection } from './runtime-view/runtime-view-capacity'
 import {
   clampInt,
@@ -37,6 +41,8 @@ export function AgentRuntimeView({
     settingsToDraft(runtimeSettings)
   )
   const [saving, setSaving] = useState(false)
+  const [savingProfile, setSavingProfile] = useState(false)
+  const workProfile = workProfileFromSettings(runtimeSettings?.workProfile)
   const [error, setError] = useState<string | null>(null)
   const [overlay, setOverlay] = useState<{
     phase: 'working' | 'done'
@@ -146,6 +152,20 @@ export function AgentRuntimeView({
           </div>
         ) : null}
 
+        <WorkProfileControl
+          value={workProfile}
+          disabled={!connected || savingProfile}
+          onChange={next => {
+            if (next === workProfile) return
+            setSavingProfile(true)
+            setError(null)
+            void onUpdateRuntimeSettings({ workProfile: next })
+              .catch(err =>
+                setError(err instanceof Error ? err.message : String(err))
+              )
+              .finally(() => setSavingProfile(false))
+          }}
+        />
         <RuntimeCapacitySection {...sectionProps} client={client} />
         <RuntimeToolCallingSection {...sectionProps} />
         <RuntimeToolTracesSection {...sectionProps} />
@@ -155,7 +175,11 @@ export function AgentRuntimeView({
         <p className="text-muted-foreground text-xs">
           CLI equivalents use{' '}
           <code className="bg-muted rounded px-1 py-0.5 font-mono">
-            sandwalk config set agent.&lt;key&gt; &lt;value&gt;
+            sandwalk coding profile coding
+          </code>
+          {' '}or{' '}
+          <code className="bg-muted rounded px-1 py-0.5 font-mono">
+            sandwalk config set agent.work_profile coding
           </code>
           .
         </p>

@@ -62,6 +62,7 @@ import {
 } from '@/lib/app-storage'
 import { isLocalBackendUrl, readStoredBackendUrl } from '@/lib/backend-url'
 import {
+  ADD_BROWSER_TO_CHAT_EVENT,
   OPEN_IN_BROWSER_PANEL_EVENT,
   type OpenInBrowserPanelDetail,
   useBrowserPanel
@@ -818,11 +819,16 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
         return `${current}${current && !current.endsWith('\n') ? '\n' : ''}${block}\n`
       })
     }
+    const onBrowserAdd = (event: Event) => {
+      onAdd(event)
+    }
     window.addEventListener(OPEN_AGENT_TERMINAL_EVENT, onOpen)
     window.addEventListener(ADD_TERMINAL_TO_CHAT_EVENT, onAdd)
+    window.addEventListener(ADD_BROWSER_TO_CHAT_EVENT, onBrowserAdd)
     return () => {
       window.removeEventListener(OPEN_AGENT_TERMINAL_EVENT, onOpen)
       window.removeEventListener(ADD_TERMINAL_TO_CHAT_EVENT, onAdd)
+      window.removeEventListener(ADD_BROWSER_TO_CHAT_EVENT, onBrowserAdd)
     }
   }, [
     activeProjectId,
@@ -909,6 +915,18 @@ export function AgentSessionMainPanel(props: AgentSessionMainPanelProps) {
     root.addEventListener(OPEN_IN_BROWSER_PANEL_EVENT, onOpen)
     return () => root.removeEventListener(OPEN_IN_BROWSER_PANEL_EVENT, onOpen)
   }, [canOpenInBrowserPanel, sessionId, setFilesPanelCollapsed])
+
+  useEffect(() => {
+    if (!sessionId) return
+    const onAgentOpen = (event: Event) => {
+      const detail = (event as CustomEvent<{ sessionId?: string; url?: string }>).detail
+      if (detail?.sessionId !== sessionId || !detail.url) return
+      useBrowserPanel.getState().show(sessionId, { kind: 'url', url: detail.url })
+      openPanelTabRef.current('browser')
+    }
+    window.addEventListener('sandwalk:open-browser-panel', onAgentOpen)
+    return () => window.removeEventListener('sandwalk:open-browser-panel', onAgentOpen)
+  }, [sessionId])
 
   const repositoryName =
     folderName(session?.worktreePath || session?.workspacePath) ||

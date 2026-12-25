@@ -157,6 +157,35 @@ export function ThreadDetails({
             label="New worktree"
             onClick={() => bind(agent || 'codex', 'worktree')}
           />
+          <MenuRow
+            label="Coding profile"
+            onClick={() => {
+              void client.updateRuntimeSettings({ workProfile: 'coding' })
+            }}
+          />
+          <MenuRow
+            label="Science profile"
+            onClick={() => {
+              void client.updateRuntimeSettings({ workProfile: 'science' })
+            }}
+          />
+          <MenuRow
+            label="Create private GitHub repo"
+            onClick={() => {
+              const folder = session.worktreePath || session.workspacePath
+              const name = folder?.split('/').filter(Boolean).pop()
+              if (!folder || !name) {
+                setError('This chat has no folder to publish.')
+                return
+              }
+              void client
+                .createGitHubRepo(name, folder, true)
+                .then(() => setError(null))
+                .catch(err =>
+                  setError(err instanceof Error ? err.message : 'Could not create the repository')
+                )
+            }}
+          />
           <div className="bg-muted -mx-1 my-1 h-px" />
           <button
             type="button"

@@ -61,6 +61,7 @@ _TOOL_MODULES = (
     "dna",
     "omics",
     "shell",
+    "preview",
     "cellxgene",
     "clue",
     "remote_data",

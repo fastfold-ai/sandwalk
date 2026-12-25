@@ -1103,6 +1103,8 @@ export type RuntimeSettings = {
   /** Active OpenAI-compatible profile id (local oMLX/Ollama/… or openai_cloud). */
   openaiProfileId?: string | null
   agentProfile: string
+  /** coding is the default. science turns on domain synthesis rules. */
+  workProfile?: 'science' | 'coding' | string
   toolMode: string
   /** Always-on prompt / Deep Agents surface: low | medium | high. */
   knowledgeLevel?: 'low' | 'medium' | 'high' | string

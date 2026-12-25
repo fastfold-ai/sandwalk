@@ -13,38 +13,114 @@ export type BrowserRequest = { url: string; nonce: number }
 
 const NO_REQUEST: BrowserRequest = { url: '', nonce: 0 }
 
+export type BrowserTab = {
+  id: string
+  page: BrowserPage
+  title: string
+}
+
 type BrowserPanelState = {
   pages: Record<string, BrowserPage>
   requests: Record<string, BrowserRequest>
+  tabs: Record<string, BrowserTab[]>
+  activeTabId: Record<string, string>
   /** Show a page. A URL is loaded again even when it is already showing. */
   show: (sessionId: string, page: BrowserPage) => void
   /** Record where the user went inside the page, without loading anything. */
   follow: (sessionId: string, url: string) => void
   /** Load the current address again. */
   reload: (sessionId: string) => void
+  openTab: (sessionId: string, page?: BrowserPage) => void
+  closeTab: (sessionId: string, tabId: string) => void
+  selectTab: (sessionId: string, tabId: string) => void
+  renameTab: (sessionId: string, title: string) => void
+}
+
+let tabSeq = 0
+function nextTabId(): string {
+  tabSeq += 1
+  return `tab_${tabSeq}`
+}
+
+function titleFor(page: BrowserPage): string {
+  if (page.kind === 'url') return browserUrlLabel(page.url)
+  if (page.kind === 'site') return 'Site'
+  return 'New tab'
+}
+
+function syncActive(
+  sessionId: string,
+  tabs: BrowserTab[],
+  activeId: string,
+  requests: Record<string, BrowserRequest>,
+  reloadUrl: boolean
+): Pick<BrowserPanelState, 'pages' | 'requests' | 'tabs' | 'activeTabId'> {
+  const active = tabs.find(tab => tab.id === activeId) ?? tabs[0]
+  const page = active?.page ?? START
+  const nextRequests = { ...requests }
+  if (page.kind === 'url' && reloadUrl) {
+    const nonce = (requests[sessionId]?.nonce ?? 0) + 1
+    nextRequests[sessionId] = { url: page.url, nonce }
+  } else if (page.kind === 'url') {
+    const current = requests[sessionId]
+    nextRequests[sessionId] = {
+      url: page.url,
+      nonce: current?.nonce ?? 1
+    }
+  }
+  return {
+    pages: { [sessionId]: page },
+    requests: nextRequests,
+    tabs: { [sessionId]: tabs },
+    activeTabId: { [sessionId]: active?.id ?? '' }
+  }
 }
 
 /** Kept in memory only: a reload starts every chat on the start page. */
 export const useBrowserPanel = create<BrowserPanelState>(set => ({
   pages: {},
   requests: {},
+  tabs: {},
+  activeTabId: {},
   show: (sessionId, page) =>
     set(state => {
-      const pages = { ...state.pages, [sessionId]: page }
-      if (page.kind !== 'url') return { pages }
-      const nonce = (state.requests[sessionId]?.nonce ?? 0) + 1
+      const existing = state.tabs[sessionId] ?? []
+      const activeId = state.activeTabId[sessionId] || existing[0]?.id || nextTabId()
+      const tabs =
+        existing.length === 0
+          ? [{ id: activeId, page, title: titleFor(page) }]
+          : existing.map(tab =>
+              tab.id === activeId
+                ? { ...tab, page, title: titleFor(page) }
+                : tab
+            )
+      const synced = syncActive(
+        sessionId,
+        tabs,
+        activeId,
+        state.requests,
+        page.kind === 'url'
+      )
       return {
-        pages,
-        requests: { ...state.requests, [sessionId]: { url: page.url, nonce } }
+        pages: { ...state.pages, ...synced.pages },
+        requests: synced.requests,
+        tabs: { ...state.tabs, ...synced.tabs },
+        activeTabId: { ...state.activeTabId, ...synced.activeTabId }
       }
     }),
   follow: (sessionId, url) =>
     set(state => {
       const request = state.requests[sessionId]
       if (!request || state.pages[sessionId]?.kind !== 'url') return state
+      const tabs = (state.tabs[sessionId] ?? []).map(tab =>
+        tab.id === state.activeTabId[sessionId]
+          ? { ...tab, page: { kind: 'url' as const, url }, title: browserUrlLabel(url) }
+          : tab
+      )
       return {
         pages: { ...state.pages, [sessionId]: { kind: 'url', url } },
-        requests: { ...state.requests, [sessionId]: { ...request, url } }
+        requests: { ...state.requests, [sessionId]: { ...request, url } },
+        tabs: { ...state.tabs, [sessionId]: tabs }
       }
     }),
   reload: sessionId =>
@@ -57,8 +133,81 @@ export const useBrowserPanel = create<BrowserPanelState>(set => ({
           [sessionId]: { ...request, nonce: request.nonce + 1 }
         }
       }
+    }),
+  openTab: (sessionId, page = START) =>
+    set(state => {
+      const id = nextTabId()
+      const tabs = [
+        ...(state.tabs[sessionId] ?? [
+          {
+            id: state.activeTabId[sessionId] || nextTabId(),
+            page: state.pages[sessionId] ?? START,
+            title: titleFor(state.pages[sessionId] ?? START)
+          }
+        ]),
+        { id, page, title: titleFor(page) }
+      ]
+      const synced = syncActive(sessionId, tabs, id, state.requests, page.kind === 'url')
+      return {
+        pages: { ...state.pages, ...synced.pages },
+        requests: synced.requests,
+        tabs: { ...state.tabs, ...synced.tabs },
+        activeTabId: { ...state.activeTabId, ...synced.activeTabId }
+      }
+    }),
+  closeTab: (sessionId, tabId) =>
+    set(state => {
+      const current = state.tabs[sessionId] ?? []
+      const tabs = current.filter(tab => tab.id !== tabId)
+      if (tabs.length === 0) {
+        const id = nextTabId()
+        const fresh = [{ id, page: START, title: 'New tab' }]
+        return {
+          pages: { ...state.pages, [sessionId]: START },
+          tabs: { ...state.tabs, [sessionId]: fresh },
+          activeTabId: { ...state.activeTabId, [sessionId]: id }
+        }
+      }
+      const activeId =
+        state.activeTabId[sessionId] === tabId
+          ? tabs[tabs.length - 1].id
+          : state.activeTabId[sessionId]
+      const synced = syncActive(sessionId, tabs, activeId, state.requests, false)
+      return {
+        pages: { ...state.pages, ...synced.pages },
+        requests: synced.requests,
+        tabs: { ...state.tabs, ...synced.tabs },
+        activeTabId: { ...state.activeTabId, ...synced.activeTabId }
+      }
+    }),
+  selectTab: (sessionId, tabId) =>
+    set(state => {
+      const tabs = state.tabs[sessionId] ?? []
+      if (!tabs.some(tab => tab.id === tabId)) return state
+      const synced = syncActive(sessionId, tabs, tabId, state.requests, true)
+      return {
+        pages: { ...state.pages, ...synced.pages },
+        requests: synced.requests,
+        activeTabId: { ...state.activeTabId, ...synced.activeTabId }
+      }
+    }),
+  renameTab: (sessionId, title) =>
+    set(state => {
+      const tabs = (state.tabs[sessionId] ?? []).map(tab =>
+        tab.id === state.activeTabId[sessionId] ? { ...tab, title } : tab
+      )
+      return { tabs: { ...state.tabs, [sessionId]: tabs } }
     })
 }))
+
+const NO_TABS: BrowserTab[] = []
+
+export function browserTabsFor(
+  tabs: Record<string, BrowserTab[]>,
+  sessionId: string
+): BrowserTab[] {
+  return tabs[sessionId] ?? NO_TABS
+}
 
 export function browserPageFor(
   pages: Record<string, BrowserPage>,
@@ -137,6 +286,16 @@ export function browserUrlLabel(value: string): string {
  * event bubbles from the link, so only that chat's panel answers; it calls
  * `preventDefault()` when it takes the URL.
  */
+export const ADD_BROWSER_TO_CHAT_EVENT = 'sandwalk:add-browser-to-chat'
+
+export function requestAddBrowserToChat(text: string) {
+  window.dispatchEvent(
+    new CustomEvent<{ text: string }>(ADD_BROWSER_TO_CHAT_EVENT, {
+      detail: { text }
+    })
+  )
+}
+
 export const OPEN_IN_BROWSER_PANEL_EVENT = 'sandwalk:open-in-browser-panel'
 
 export type OpenInBrowserPanelDetail = { url: string }

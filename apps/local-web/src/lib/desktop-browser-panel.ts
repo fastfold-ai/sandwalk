@@ -18,7 +18,7 @@ export type NativeBrowserEvent = {
   title?: string
 }
 
-export type NativeBrowserAction = 'back' | 'forward' | 'reload'
+export type NativeBrowserAction = 'back' | 'forward' | 'reload' | 'pick'
 
 type TauriBridge = {
   core?: {

@@ -11,6 +11,7 @@ class RuntimeSettings(ApiModel):
     openai_base_url: str | None = None
     openai_profile_id: str | None = None
     agent_profile: str
+    work_profile: str = "coding"
     tool_mode: str
     knowledge_level: str = "high"
     reasoning_effort: str = "medium"
@@ -40,6 +41,7 @@ class UpdateRuntimeSettingsRequest(ApiModel):
     model: str | None = None
     openai_base_url: str | None = None
     agent_profile: str | None = None
+    work_profile: str | None = None
     tool_mode: str | None = None
     knowledge_level: str | None = None
     reasoning_effort: str | None = None

@@ -24,6 +24,17 @@ class CoreMutateMixin:
             self._data["agent.profile"] = profile
             return
 
+        if key == "agent.work_profile":
+            profile = str(value).strip().lower()
+            if profile not in {"coding", "science"}:
+                raise ValueError(
+                    f"Invalid agent.work_profile '{value}'. Valid profiles: coding, science"
+                )
+            self._data[key] = profile
+            self._dirty_keys.add(key)
+            self._unset_keys.discard(key)
+            return
+
         if key == "llm.openai_active_profile":
             self.set_openai_active_profile(str(value or ""))
             return

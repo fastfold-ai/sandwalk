@@ -79,6 +79,11 @@ def apply_numeric_updates(config: Config, payload: UpdateRuntimeSettingsRequest)
         )
     if payload.plan_mode is not None:
         config.set("agent.plan_preview", bool(payload.plan_mode))
+    if payload.work_profile is not None:
+        profile = str(payload.work_profile).strip().lower()
+        if profile not in {"science", "coding"}:
+            profile = "coding"
+        config.set("agent.work_profile", profile)
     if payload.file_access is not None:
         from agent_server.file_access import normalize_file_access
 

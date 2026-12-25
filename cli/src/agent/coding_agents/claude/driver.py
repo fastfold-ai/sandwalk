@@ -133,6 +133,10 @@ class ClaudeDriver:
                 row = json.loads(line.decode("utf-8"))
             except json.JSONDecodeError:
                 continue
+            approval = _approval_from_claude(row)
+            if approval is not None:
+                yield approval
+                continue
             for item in _items_from_claude(row):
                 if item.kind == "message" and item.text:
                     assistant = item.text
@@ -162,6 +166,23 @@ class ClaudeDriver:
 
     async def close(self, handle: DriverSession) -> None:
         await self.interrupt(handle)
+
+
+def _approval_from_claude(row: dict[str, Any]) -> ApprovalRequest | None:
+    kind = str(row.get("type") or "")
+    if kind not in {"permission", "permission_request", "control_request"}:
+        return None
+    request = row.get("request") if isinstance(row.get("request"), dict) else row
+    command = None
+    if isinstance(request, dict):
+        command = request.get("command") or request.get("tool_name") or request.get("name")
+    return ApprovalRequest(
+        id=str(row.get("id") or request.get("id") or "claude-approval"),
+        item_id=str(row.get("tool_use_id") or "claude-tool"),
+        kind="command" if command else "tool",
+        command=str(command) if command else None,
+        reason=str(row.get("reason") or "Claude asked to run this."),
+    )
 
 
 def _items_from_claude(row: dict[str, Any]) -> list[TurnItem]:
@@ -213,7 +234,5 @@ def _items_from_claude(row: dict[str, Any]) -> list[TurnItem]:
     elif kind == "result":
         text = str(row.get("result") or "")
         if text:
-            items.append(
-                TurnItem(id="result", kind="message", status="completed", text=text)
-            )
+            items.append(TurnItem(id="result", kind="message", status="completed", text=text))
     return items
